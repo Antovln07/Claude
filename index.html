@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestion des Échantillons — WEPA Professional France</title>
+<style>
+  :root {
+    --bleu-wepa: #01457B;
+    --bleu-clair: #EEF4FA;
+    --bleu-hover: #0A5A99;
+    --vert: #2E7D32;
+    --vert-fond: #E8F5E9;
+    --orange: #B26A00;
+    --orange-fond: #FFF3E0;
+    --rouge: #C62828;
+    --rouge-fond: #FDECEA;
+    --gris: #555555;
+    --gris-fond: #F0F0F0;
+    --bordure: #CCCCCC;
+    --texte: #1A1A1A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    color: var(--texte);
+    background: #F7F9FB;
+    font-size: 14px;
+  }
+
+  /* ---------- En-tête ---------- */
+  header {
+    background: var(--bleu-wepa);
+    color: #fff;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .logo-bloc { display: flex; align-items: center; gap: 14px; }
+  .logo-carre {
+    background: #fff;
+    color: var(--bleu-wepa);
+    font-weight: bold;
+    font-size: 18px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+  }
+  header h1 { font-size: 20px; font-weight: bold; }
+  header .sous-titre { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+  .actions-header { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* ---------- KPI ---------- */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    padding: 20px 24px 8px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .kpi {
+    background: #fff;
+    border: 1px solid var(--bordure);
+    border-top: 4px solid var(--bleu-wepa);
+    border-radius: 6px;
+    padding: 14px 16px;
+    cursor: pointer;
+  }
+  .kpi:hover { background: var(--bleu-clair); }
+  .kpi .valeur { font-size: 28px; font-weight: bold; color: var(--bleu-wepa); }
+  .kpi .libelle { font-size: 12px; color: var(--gris); margin-top: 4px; }
+  .kpi.alerte { border-top-color: var(--rouge); }
+  .kpi.alerte .valeur { color: var(--rouge); }
+  .kpi.succes { border-top-color: var(--vert); }
+  .kpi.succes .valeur { color: var(--vert); }
+
+  /* ---------- Barre d'outils ---------- */
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 14px 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .toolbar input[type="search"], .toolbar select {
+    padding: 8px 10px;
+    border: 1px solid var(--bordure);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 14px;
+    background: #fff;
+  }
+  .toolbar input[type="search"] { flex: 1; min-width: 200px; }
+
+  /* ---------- Boutons ---------- */
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 8px 14px;
+    border-radius: 4px;
+    border: 1px solid var(--bleu-wepa);
+    background: var(--bleu-wepa);
+    color: #fff;
+    cursor: pointer;
+  }
+  button:hover { background: var(--bleu-hover); border-color: var(--bleu-hover); }
+  button.secondaire {
+    background: #fff;
+    color: var(--bleu-wepa);
+  }
+  button.secondaire:hover { background: var(--bleu-clair); }
+  button.danger {
+    background: #fff;
+    color: var(--rouge);
+    border-color: var(--rouge);
+  }
+  button.danger:hover { background: var(--rouge-fond); }
+  button.mini { padding: 4px 8px; font-size: 12px; }
+
+  /* ---------- Tableau ---------- */
+  .table-wrap {
+    max-width: 1400px;
+    margin: 0 auto 40px;
+    padding: 0 24px;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid var(--bordure);
+  }
+  th {
+    background: var(--bleu-wepa);
+    color: #fff;
+    text-align: left;
+    padding: 10px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  th .fleche { font-size: 10px; margin-left: 4px; }
+  td {
+    padding: 10px 12px;
+    border-top: 1px solid var(--bordure);
+    vertical-align: top;
+  }
+  tbody tr:hover { background: var(--bleu-clair); }
+  .produits-cell { font-size: 12px; color: var(--gris); max-width: 260px; }
+  .vide {
+    text-align: center;
+    padding: 40px !important;
+    color: var(--gris);
+  }
+
+  /* ---------- Badges ---------- */
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  .badge.demande   { background: var(--gris-fond);   color: var(--gris); }
+  .badge.preparation { background: var(--bleu-clair); color: var(--bleu-wepa); }
+  .badge.expedie   { background: var(--orange-fond); color: var(--orange); }
+  .badge.livre     { background: var(--vert-fond);   color: var(--vert); }
+  .badge.cloture   { background: #E0E0E0;            color: #424242; }
+  .badge.converti  { background: var(--vert-fond);   color: var(--vert); }
+  .badge.refuse    { background: var(--rouge-fond);  color: var(--rouge); }
+  .badge.en_attente{ background: var(--orange-fond); color: var(--orange); }
+  .badge.relance   { background: var(--rouge-fond);  color: var(--rouge); }
+
+  .actions-cell { white-space: nowrap; }
+  .actions-cell button { margin-right: 4px; }
+
+  /* ---------- Modale ---------- */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 100;
+    overflow-y: auto;
+    padding: 30px 16px;
+  }
+  .overlay.ouvert { display: block; }
+  .modale {
+    background: #fff;
+    max-width: 760px;
+    margin: 0 auto;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .modale-titre {
+    background: var(--bleu-wepa);
+    color: #fff;
+    padding: 14px 20px;
+    font-size: 17px;
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modale-titre button { background: transparent; border: none; font-size: 20px; padding: 0 6px; }
+  .modale-corps { padding: 20px; }
+  .grille-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .champ { display: flex; flex-direction: column; gap: 4px; }
+  .champ.large { grid-column: 1 / -1; }
+  .champ label { font-size: 12px; font-weight: bold; color: var(--bleu-wepa); }
+  .champ input, .champ select, .champ textarea {
+    padding: 8px 10px;
+    border: 1px solid var(--bordure);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 14px;
+  }
+  .champ textarea { resize: vertical; min-height: 60px; }
+
+  .section-produits { margin-top: 20px; }
+  .section-produits h3 {
+    font-size: 14px;
+    color: var(--bleu-wepa);
+    border-bottom: 2px solid var(--bleu-wepa);
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
+  .ligne-produit {
+    display: grid;
+    grid-template-columns: 130px 1fr 130px 70px 34px;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+  .ligne-produit input, .ligne-produit select {
+    padding: 7px 8px;
+    border: 1px solid var(--bordure);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 13px;
+    width: 100%;
+  }
+  .entete-produits {
+    display: grid;
+    grid-template-columns: 130px 1fr 130px 70px 34px;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: bold;
+    color: var(--gris);
+    margin-bottom: 4px;
+  }
+  .modale-pied {
+    padding: 14px 20px;
+    border-top: 1px solid var(--bordure);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  /* ---------- Détail produits repliable ---------- */
+  details summary { cursor: pointer; color: var(--bleu-wepa); font-size: 12px; }
+  details ul { margin: 6px 0 0 18px; }
+
+  footer {
+    text-align: center;
+    color: var(--gris);
+    font-size: 12px;
+    padding: 20px;
+  }
+
+  @media (max-width: 700px) {
+    .grille-form { grid-template-columns: 1fr; }
+    .ligne-produit, .entete-produits { grid-template-columns: 1fr 1fr; }
+  }
+  @media print {
+    header .actions-header, .toolbar, .actions-cell, footer { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-bloc">
+    <div class="logo-carre">WEPA</div>
+    <div>
+      <h1>Gestion des Échantillons Produits</h1>
+      <div class="sous-titre">WEPA Professional France — Essuyage · Savons · SANITIZER · EPI</div>
+    </div>
+  </div>
+  <div class="actions-header">
+    <button onclick="ouvrirModale()">+ Nouvelle demande</button>
+    <button class="secondaire" onclick="exporterCSV()">Export CSV</button>
+    <button class="secondaire" onclick="exporterJSON()">Sauvegarde</button>
+    <button class="secondaire" onclick="document.getElementById('importFichier').click()">Restaurer</button>
+    <input type="file" id="importFichier" accept=".json" style="display:none" onchange="importerJSON(event)">
+  </div>
+</header>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="toolbar">
+  <input type="search" id="recherche" placeholder="Rechercher un client, un commercial, une référence…" oninput="rendre()">
+  <select id="filtreStatut" onchange="rendre()">
+    <option value="">Tous les statuts</option>
+    <option value="demande">Demandé</option>
+    <option value="preparation">En préparation</option>
+    <option value="expedie">Expédié</option>
+    <option value="livre">Livré</option>
+    <option value="cloture">Clôturé</option>
+  </select>
+  <select id="filtreResultat" onchange="rendre()">
+    <option value="">Tous les résultats</option>
+    <option value="en_attente">En attente</option>
+    <option value="converti">Converti en commande</option>
+    <option value="refuse">Sans suite</option>
+  </select>
+  <select id="filtreCommercial" onchange="rendre()">
+    <option value="">Tous les commerciaux</option>
+  </select>
+  <label style="display:flex;align-items:center;gap:6px;font-size:13px;">
+    <input type="checkbox" id="filtreRelance" onchange="rendre()"> À relancer uniquement
+  </label>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th onclick="trier('dateDemande')">Date demande<span class="fleche" id="fl-dateDemande"></span></th>
+        <th onclick="trier('client')">Client<span class="fleche" id="fl-client"></span></th>
+        <th onclick="trier('commercial')">Commercial<span class="fleche" id="fl-commercial"></span></th>
+        <th>Produits</th>
+        <th onclick="trier('statut')">Statut<span class="fleche" id="fl-statut"></span></th>
+        <th>Expédition</th>
+        <th onclick="trier('resultat')">Résultat<span class="fleche" id="fl-resultat"></span></th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="corps"></tbody>
+  </table>
+</div>
+
+<footer>
+  Application interne WEPA Professional France (MPH1865) — les données sont stockées localement dans ce navigateur.
+  Pensez à faire une sauvegarde régulière (bouton « Sauvegarde »).
+</footer>
+
+<!-- ---------- Modale création / édition ---------- -->
+<div class="overlay" id="overlay">
+  <div class="modale">
+    <div class="modale-titre">
+      <span id="modaleTitre">Nouvelle demande d'échantillons</span>
+      <button onclick="fermerModale()" title="Fermer">✕</button>
+    </div>
+    <div class="modale-corps">
+      <form id="formulaire" onsubmit="enregistrer(event)">
+        <input type="hidden" id="editId">
+        <div class="grille-form">
+          <div class="champ">
+            <label for="fDateDemande">Date de la demande *</label>
+            <input type="date" id="fDateDemande" required>
+          </div>
+          <div class="champ">
+            <label for="fCommercial">Commercial *</label>
+            <input type="text" id="fCommercial" list="listeCommerciaux" required placeholder="Prénom Nom">
+            <datalist id="listeCommerciaux"></datalist>
+          </div>
+          <div class="champ">
+            <label for="fClient">Client (raison sociale) *</label>
+            <input type="text" id="fClient" required>
+          </div>
+          <div class="champ">
+            <label for="fContact">Contact chez le client</label>
+            <input type="text" id="fContact" placeholder="Nom, téléphone ou email">
+          </div>
+          <div class="champ large">
+            <label for="fAdresse">Adresse de livraison</label>
+            <input type="text" id="fAdresse" placeholder="Adresse complète d'expédition des échantillons">
+          </div>
+          <div class="champ">
+            <label for="fStatut">Statut</label>
+            <select id="fStatut">
+              <option value="demande">Demandé</option>
+              <option value="preparation">En préparation</option>
+              <option value="expedie">Expédié</option>
+              <option value="livre">Livré</option>
+              <option value="cloture">Clôturé</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="fResultat">Résultat commercial</label>
+            <select id="fResultat">
+              <option value="en_attente">En attente de retour</option>
+              <option value="converti">Converti en commande</option>
+              <option value="refuse">Sans suite / refusé</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="fDateExpedition">Date d'expédition</label>
+            <input type="date" id="fDateExpedition">
+          </div>
+          <div class="champ">
+            <label for="fTransporteur">Transporteur / n° de suivi</label>
+            <input type="text" id="fTransporteur" placeholder="Ex. GLS — 123456789">
+          </div>
+          <div class="champ large">
+            <label for="fCommentaires">Commentaires</label>
+            <textarea id="fCommentaires" placeholder="Contexte de la demande, retour du client…"></textarea>
+          </div>
+        </div>
+
+        <div class="section-produits">
+          <h3>Échantillons demandés</h3>
+          <div class="entete-produits">
+            <span>Référence</span><span>Désignation</span><span>Gamme / marque</span><span>Qté</span><span></span>
+          </div>
+          <div id="lignesProduits"></div>
+          <button type="button" class="secondaire mini" onclick="ajouterLigneProduit()">+ Ajouter un produit</button>
+        </div>
+
+        <div class="modale-pied">
+          <button type="button" class="secondaire" onclick="fermerModale()">Annuler</button>
+          <button type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const CLE_STOCKAGE = 'wpf_echantillons_v1';
+const JOURS_AVANT_RELANCE = 14;
+const MARQUES = ['Evadis', 'TIFON', 'SANITIZER', 'JET', 'Autre'];
+
+const LIBELLES_STATUT = {
+  demande: 'Demandé',
+  preparation: 'En préparation',
+  expedie: 'Expédié',
+  livre: 'Livré',
+  cloture: 'Clôturé'
+};
+const LIBELLES_RESULTAT = {
+  en_attente: 'En attente',
+  converti: 'Converti',
+  refuse: 'Sans suite'
+};
+const STATUT_SUIVANT = {
+  demande: 'preparation',
+  preparation: 'expedie',
+  expedie: 'livre',
+  livre: 'cloture'
+};
+
+let demandes = charger();
+let tri = { colonne: 'dateDemande', sens: -1 };
+
+function charger() {
+  try {
+    return JSON.parse(localStorage.getItem(CLE_STOCKAGE)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function sauvegarder() {
+  localStorage.setItem(CLE_STOCKAGE, JSON.stringify(demandes));
+}
+
+function genererId() {
+  return 'ech_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+}
+
+function formaterDate(iso) {
+  if (!iso) return '—';
+  const [a, m, j] = iso.split('-');
+  return j + '/' + m + '/' + a;
+}
+
+function aujourdHuiISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+/* Une demande est "à relancer" si elle est expédiée ou livrée depuis plus de
+   JOURS_AVANT_RELANCE jours et que le client n'a pas encore donné de retour. */
+function estARelancer(d) {
+  if (d.resultat !== 'en_attente') return false;
+  if (d.statut !== 'expedie' && d.statut !== 'livre') return false;
+  if (!d.dateExpedition) return false;
+  const ecartJours = (new Date(aujourdHuiISO()) - new Date(d.dateExpedition)) / 86400000;
+  return ecartJours > JOURS_AVANT_RELANCE;
+}
+
+function echapper(txt) {
+  const div = document.createElement('div');
+  div.textContent = txt == null ? '' : String(txt);
+  return div.innerHTML;
+}
+
+/* ---------- Rendu ---------- */
+
+function rendre() {
+  rendreKPIs();
+  rendreListeCommerciaux();
+  rendreTableau();
+}
+
+function rendreKPIs() {
+  const enCours = demandes.filter(d => d.statut !== 'cloture').length;
+  const aPreparer = demandes.filter(d => d.statut === 'demande' || d.statut === 'preparation').length;
+  const aRelancer = demandes.filter(estARelancer).length;
+  const convertis = demandes.filter(d => d.resultat === 'converti').length;
+  const decides = demandes.filter(d => d.resultat === 'converti' || d.resultat === 'refuse').length;
+  const taux = decides ? Math.round(convertis / decides * 100) : null;
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi" onclick="raccourciFiltre('')">
+      <div class="valeur">${enCours}</div>
+      <div class="libelle">Demandes en cours</div>
+    </div>
+    <div class="kpi" onclick="raccourciFiltre('preparation')">
+      <div class="valeur">${aPreparer}</div>
+      <div class="libelle">À préparer / préparer l'envoi</div>
+    </div>
+    <div class="kpi ${aRelancer > 0 ? 'alerte' : ''}" onclick="raccourciRelance()">
+      <div class="valeur">${aRelancer}</div>
+      <div class="libelle">À relancer (+ de ${JOURS_AVANT_RELANCE} j sans retour)</div>
+    </div>
+    <div class="kpi succes">
+      <div class="valeur">${convertis}</div>
+      <div class="libelle">Convertis en commande</div>
+    </div>
+    <div class="kpi succes">
+      <div class="valeur">${taux === null ? '—' : taux + ' %'}</div>
+      <div class="libelle">Taux de conversion (sur dossiers décidés)</div>
+    </div>`;
+}
+
+function raccourciFiltre(statut) {
+  document.getElementById('filtreStatut').value = statut === 'preparation' ? '' : statut;
+  document.getElementById('filtreRelance').checked = false;
+  if (statut === 'preparation') {
+    document.getElementById('filtreStatut').value = 'preparation';
+  }
+  rendre();
+}
+
+function raccourciRelance() {
+  document.getElementById('filtreRelance').checked = true;
+  rendre();
+}
+
+function rendreListeCommerciaux() {
+  const noms = [...new Set(demandes.map(d => d.commercial).filter(Boolean))].sort();
+  const select = document.getElementById('filtreCommercial');
+  const valeurActuelle = select.value;
+  select.innerHTML = '<option value="">Tous les commerciaux</option>' +
+    noms.map(n => `<option value="${echapper(n)}">${echapper(n)}</option>`).join('');
+  if (noms.includes(valeurActuelle)) select.value = valeurActuelle;
+  document.getElementById('listeCommerciaux').innerHTML =
+    noms.map(n => `<option value="${echapper(n)}">`).join('');
+}
+
+function demandesFiltrees() {
+  const q = document.getElementById('recherche').value.trim().toLowerCase();
+  const fStatut = document.getElementById('filtreStatut').value;
+  const fResultat = document.getElementById('filtreResultat').value;
+  const fCommercial = document.getElementById('filtreCommercial').value;
+  const fRelance = document.getElementById('filtreRelance').checked;
+
+  let liste = demandes.filter(d => {
+    if (fStatut && d.statut !== fStatut) return false;
+    if (fResultat && d.resultat !== fResultat) return false;
+    if (fCommercial && d.commercial !== fCommercial) return false;
+    if (fRelance && !estARelancer(d)) return false;
+    if (q) {
+      const texte = [
+        d.client, d.contact, d.commercial, d.commentaires, d.transporteur,
+        ...(d.produits || []).flatMap(p => [p.reference, p.designation, p.marque])
+      ].join(' ').toLowerCase();
+      if (!texte.includes(q)) return false;
+    }
+    return true;
+  });
+
+  liste.sort((a, b) => {
+    const va = (a[tri.colonne] || '').toString().toLowerCase();
+    const vb = (b[tri.colonne] || '').toString().toLowerCase();
+    return va < vb ? -tri.sens : va > vb ? tri.sens : 0;
+  });
+  return liste;
+}
+
+function trier(colonne) {
+  if (tri.colonne === colonne) tri.sens = -tri.sens;
+  else tri = { colonne, sens: 1 };
+  document.querySelectorAll('.fleche').forEach(f => f.textContent = '');
+  document.getElementById('fl-' + colonne).textContent = tri.sens === 1 ? '▲' : '▼';
+  rendre();
+}
+
+function rendreTableau() {
+  const corps = document.getElementById('corps');
+  const liste = demandesFiltrees();
+
+  if (liste.length === 0) {
+    corps.innerHTML = `<tr><td colspan="8" class="vide">
+      ${demandes.length === 0
+        ? 'Aucune demande d\'échantillons pour le moment. Cliquez sur « + Nouvelle demande » pour commencer.'
+        : 'Aucune demande ne correspond aux filtres.'}
+    </td></tr>`;
+    return;
+  }
+
+  corps.innerHTML = liste.map(d => {
+    const produits = d.produits || [];
+    const resume = produits.slice(0, 2).map(p =>
+      `${echapper(p.reference || '—')} × ${echapper(p.quantite || 1)}`).join(', ');
+    const detail = produits.map(p =>
+      `<li>${echapper(p.reference || '—')} — ${echapper(p.designation || '')} (${echapper(p.marque || '—')}) × ${echapper(p.quantite || 1)}</li>`).join('');
+    const cellProduits = produits.length === 0 ? '—' :
+      produits.length <= 2
+        ? `<div class="produits-cell">${resume}</div>`
+        : `<details class="produits-cell"><summary>${produits.length} produits</summary><ul>${detail}</ul></details>`;
+
+    const relance = estARelancer(d) ? ' <span class="badge relance">À relancer</span>' : '';
+    const expedition = d.dateExpedition
+      ? formaterDate(d.dateExpedition) + (d.transporteur ? `<br><span style="font-size:12px;color:var(--gris)">${echapper(d.transporteur)}</span>` : '')
+      : '—';
+    const btnAvancer = STATUT_SUIVANT[d.statut]
+      ? `<button class="secondaire mini" onclick="avancerStatut('${d.id}')" title="Passer au statut suivant">→ ${LIBELLES_STATUT[STATUT_SUIVANT[d.statut]]}</button>`
+      : '';
+
+    return `<tr>
+      <td>${formaterDate(d.dateDemande)}</td>
+      <td><strong>${echapper(d.client)}</strong>${d.contact ? `<br><span style="font-size:12px;color:var(--gris)">${echapper(d.contact)}</span>` : ''}</td>
+      <td>${echapper(d.commercial)}</td>
+      <td>${cellProduits}</td>
+      <td><span class="badge ${d.statut}">${LIBELLES_STATUT[d.statut]}</span>${relance}</td>
+      <td>${expedition}</td>
+      <td><span class="badge ${d.resultat}">${LIBELLES_RESULTAT[d.resultat]}</span></td>
+      <td class="actions-cell">
+        ${btnAvancer}
+        <button class="secondaire mini" onclick="ouvrirModale('${d.id}')">Modifier</button>
+        <button class="danger mini" onclick="supprimer('${d.id}')">Suppr.</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/* ---------- Modale ---------- */
+
+function ouvrirModale(id) {
+  const form = document.getElementById('formulaire');
+  form.reset();
+  document.getElementById('lignesProduits').innerHTML = '';
+  document.getElementById('editId').value = id || '';
+
+  if (id) {
+    const d = demandes.find(x => x.id === id);
+    if (!d) return;
+    document.getElementById('modaleTitre').textContent = 'Modifier la demande — ' + d.client;
+    document.getElementById('fDateDemande').value = d.dateDemande || '';
+    document.getElementById('fCommercial').value = d.commercial || '';
+    document.getElementById('fClient').value = d.client || '';
+    document.getElementById('fContact').value = d.contact || '';
+    document.getElementById('fAdresse').value = d.adresse || '';
+    document.getElementById('fStatut').value = d.statut || 'demande';
+    document.getElementById('fResultat').value = d.resultat || 'en_attente';
+    document.getElementById('fDateExpedition').value = d.dateExpedition || '';
+    document.getElementById('fTransporteur').value = d.transporteur || '';
+    document.getElementById('fCommentaires').value = d.commentaires || '';
+    (d.produits && d.produits.length ? d.produits : [{}]).forEach(p => ajouterLigneProduit(p));
+  } else {
+    document.getElementById('modaleTitre').textContent = 'Nouvelle demande d\'échantillons';
+    document.getElementById('fDateDemande').value = aujourdHuiISO();
+    ajouterLigneProduit();
+  }
+  document.getElementById('overlay').classList.add('ouvert');
+}
+
+function fermerModale() {
+  document.getElementById('overlay').classList.remove('ouvert');
+}
+
+document.getElementById('overlay').addEventListener('click', function (e) {
+  if (e.target === this) fermerModale();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') fermerModale();
+});
+
+function ajouterLigneProduit(p) {
+  p = p || {};
+  const div = document.createElement('div');
+  div.className = 'ligne-produit';
+  div.innerHTML = `
+    <input type="text" class="p-ref" placeholder="Réf." value="${echapper(p.reference || '')}">
+    <input type="text" class="p-des" placeholder="Désignation" value="${echapper(p.designation || '')}">
+    <select class="p-marque">
+      <option value=""></option>
+      ${MARQUES.map(m => `<option value="${m}" ${p.marque === m ? 'selected' : ''}>${m}</option>`).join('')}
+    </select>
+    <input type="number" class="p-qte" min="1" value="${echapper(p.quantite || 1)}">
+    <button type="button" class="danger mini" title="Retirer cette ligne" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('lignesProduits').appendChild(div);
+}
+
+function lireProduits() {
+  return [...document.querySelectorAll('#lignesProduits .ligne-produit')]
+    .map(l => ({
+      reference: l.querySelector('.p-ref').value.trim(),
+      designation: l.querySelector('.p-des').value.trim(),
+      marque: l.querySelector('.p-marque').value,
+      quantite: parseInt(l.querySelector('.p-qte').value, 10) || 1
+    }))
+    .filter(p => p.reference || p.designation);
+}
+
+function enregistrer(e) {
+  e.preventDefault();
+  const id = document.getElementById('editId').value;
+  const donnees = {
+    dateDemande: document.getElementById('fDateDemande').value,
+    commercial: document.getElementById('fCommercial').value.trim(),
+    client: document.getElementById('fClient').value.trim(),
+    contact: document.getElementById('fContact').value.trim(),
+    adresse: document.getElementById('fAdresse').value.trim(),
+    statut: document.getElementById('fStatut').value,
+    resultat: document.getElementById('fResultat').value,
+    dateExpedition: document.getElementById('fDateExpedition').value,
+    transporteur: document.getElementById('fTransporteur').value.trim(),
+    commentaires: document.getElementById('fCommentaires').value.trim(),
+    produits: lireProduits(),
+    updatedAt: new Date().toISOString()
+  };
+
+  if (id) {
+    const i = demandes.findIndex(x => x.id === id);
+    if (i !== -1) demandes[i] = { ...demandes[i], ...donnees };
+  } else {
+    demandes.push({ id: genererId(), createdAt: new Date().toISOString(), ...donnees });
+  }
+  sauvegarder();
+  fermerModale();
+  rendre();
+}
+
+function avancerStatut(id) {
+  const d = demandes.find(x => x.id === id);
+  if (!d || !STATUT_SUIVANT[d.statut]) return;
+  d.statut = STATUT_SUIVANT[d.statut];
+  if (d.statut === 'expedie' && !d.dateExpedition) d.dateExpedition = aujourdHuiISO();
+  d.updatedAt = new Date().toISOString();
+  sauvegarder();
+  rendre();
+}
+
+function supprimer(id) {
+  const d = demandes.find(x => x.id === id);
+  if (!d) return;
+  if (!confirm('Supprimer définitivement la demande de « ' + d.client + ' » du ' + formaterDate(d.dateDemande) + ' ?')) return;
+  demandes = demandes.filter(x => x.id !== id);
+  sauvegarder();
+  rendre();
+}
+
+/* ---------- Export / import ---------- */
+
+function telecharger(nom, contenu, type) {
+  const blob = new Blob([contenu], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nom;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function exporterCSV() {
+  const sep = ';';
+  const entetes = ['Date demande', 'Client', 'Contact', 'Adresse livraison', 'Commercial',
+    'Produits', 'Statut', 'Date expédition', 'Transporteur / suivi', 'Résultat', 'À relancer', 'Commentaires'];
+  const lignes = demandesFiltrees().map(d => {
+    const produits = (d.produits || [])
+      .map(p => `${p.reference} ${p.designation} (${p.marque || '—'}) x${p.quantite}`).join(' | ');
+    return [
+      formaterDate(d.dateDemande), d.client, d.contact, d.adresse, d.commercial,
+      produits, LIBELLES_STATUT[d.statut], formaterDate(d.dateExpedition),
+      d.transporteur, LIBELLES_RESULTAT[d.resultat],
+      estARelancer(d) ? 'OUI' : '', d.commentaires
+    ].map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(sep);
+  });
+  // BOM UTF-8 pour ouverture directe dans Excel avec les accents corrects
+  telecharger('echantillons_wepa_' + aujourdHuiISO() + '.csv',
+    '﻿' + entetes.join(sep) + '\r\n' + lignes.join('\r\n'),
+    'text/csv;charset=utf-8');
+}
+
+function exporterJSON() {
+  telecharger('sauvegarde_echantillons_wepa_' + aujourdHuiISO() + '.json',
+    JSON.stringify(demandes, null, 2), 'application/json');
+}
+
+function importerJSON(e) {
+  const fichier = e.target.files[0];
+  if (!fichier) return;
+  const lecteur = new FileReader();
+  lecteur.onload = function () {
+    try {
+      const donnees = JSON.parse(lecteur.result);
+      if (!Array.isArray(donnees)) throw new Error('format');
+      if (!confirm('Restaurer ' + donnees.length + ' demande(s) ? Les données actuelles (' + demandes.length + ' demande(s)) seront remplacées.')) return;
+      demandes = donnees;
+      sauvegarder();
+      rendre();
+    } catch (err) {
+      alert('Fichier de sauvegarde invalide.');
+    }
+  };
+  lecteur.readAsText(fichier);
+  e.target.value = '';
+}
+
+/* ---------- Démarrage ---------- */
+document.getElementById('fl-dateDemande').textContent = '▼';
+rendre();
+</script>
+</body>
+</html>
