@@ -64,6 +64,12 @@ const templates = Object.assign({
   pause: 'Pause Executor {exec}',
   fader: 'Executor {exec} At {value}',
   page: 'Page {page}',
+  // Busking : touches momentanees, bascule, masters de vitesse et tap tempo.
+  flashOn: 'Flash On Executor {exec}',
+  flashOff: 'Flash Off Executor {exec}',
+  toggle: 'Toggle Executor {exec}',
+  master: 'SpecialMaster {master} At {value}',
+  learn: 'Learn SpecialMaster {master}',
 }, config.commandTemplates || {});
 
 const allowRawCommands = config.allowRawCommands !== false;
@@ -77,7 +83,9 @@ const ma2 = new MA2Telnet({
   port: config.console.port,
   user: config.console.user,
   password: config.console.password,
+  loginTemplate: config.console.loginTemplate,
   throttleMs: config.console.throttleMs,
+  burstLimit: config.console.burstLimit,
 });
 
 const clients = new Set();
@@ -104,10 +112,24 @@ function maskSecrets(line) {
 
 // ---------------------------------------------------------------- validation
 
+/** Intentions de la surface -> gabarit de commande. */
+const ACTIONS = {
+  go: 'go',
+  goback: 'goBack',
+  off: 'off',
+  pause: 'pause',
+  flashon: 'flashOn',
+  flashoff: 'flashOff',
+  toggle: 'toggle',
+};
+
 /** Un executeur s'ecrit "101" ou "1.101" (page.executeur). */
 function validExec(value) {
   return typeof value === 'string' && /^[0-9]{1,4}(\.[0-9]{1,4})?$/.test(value);
 }
+
+/** Un master special s'ecrit comme un executeur : "3.1" ou "1". */
+const validMaster = validExec;
 
 function validPage(value) {
   return Number.isInteger(value) && value >= 1 && value <= 9999;
@@ -118,6 +140,20 @@ function normalizeLevel(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return null;
   return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+/**
+ * Bornage d'une valeur de master : un Speed Master s'exprime en BPM, pas en
+ * pourcentage, donc les bornes viennent de la surface et sont elles-memes
+ * bornees a une plage raisonnable.
+ */
+function clampNumber(value, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  const lo = Number.isFinite(Number(min)) ? Math.max(0, Number(min)) : 0;
+  const hi = Number.isFinite(Number(max)) ? Math.min(1000, Number(max)) : 100;
+  if (hi <= lo) return null;
+  return Math.max(lo, Math.min(hi, Math.round(n)));
 }
 
 /**
@@ -202,13 +238,26 @@ ws.attach(server, (conn) => {
     switch (msg.t) {
       case 'exec': {
         if (!validExec(msg.exec)) return;
-        const tpl = templates[msg.action === 'go' ? 'go'
-          : msg.action === 'goback' ? 'goBack'
-          : msg.action === 'off' ? 'off'
-          : msg.action === 'pause' ? 'pause'
-          : null];
-        if (!tpl) return;
-        ma2.send(fill(tpl, { exec: msg.exec }));
+        const key = ACTIONS[msg.action];
+        if (!key) return;
+        // Envoi immediat : en busking, un Go ou un Flash Off en retard s'entend.
+        ma2.sendNow(fill(templates[key], { exec: msg.exec }));
+        break;
+      }
+      case 'master': {
+        if (!validMaster(msg.master)) return;
+        const value = clampNumber(msg.value, msg.min, msg.max);
+        if (value === null) return;
+        // Fusion par master : un doigt sur un rate master genere autant de
+        // valeurs qu'un fader d'executeur.
+        ma2.send(fill(templates.master, { master: msg.master, value }),
+          'master:' + msg.master);
+        break;
+      }
+      case 'tap': {
+        if (!validMaster(msg.master)) return;
+        // Le tempo se deduit de l'ecart entre deux Learn : jamais de file.
+        ma2.sendNow(fill(templates.learn, { master: msg.master }));
         break;
       }
       case 'fader': {
@@ -222,13 +271,13 @@ ws.attach(server, (conn) => {
       case 'page': {
         const page = Number(msg.page);
         if (!validPage(page)) return;
-        ma2.send(fill(templates.page, { page }));
+        ma2.sendNow(fill(templates.page, { page }));
         break;
       }
       case 'cmd': {
         if (!allowRawCommands) return;
         const cmd = sanitizeCommand(msg.command);
-        if (cmd) ma2.send(cmd);
+        if (cmd) ma2.sendNow(cmd);
         break;
       }
       default:

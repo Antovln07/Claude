@@ -6,6 +6,10 @@ une tablette, un téléphone ou un handheld Android type **AYN Thor Max**.
 Aucune installation sur le terminal : c'est une page web. Un petit service Node.js
 tourne sur une machine du réseau et traduit les gestes en commandes console.
 
+**Conçu pour le busking** : pas de conduite pré-programmée, tout se joue en direct.
+Touches momentanées, tap tempo sur les Speed Masters, et un chemin d'envoi qui ne
+fait pas attendre un appui.
+
 ```
 tablette / AYN Thor Max          machine du réseau              console grandMA2
    navigateur          HTTP+WS      bridge Node.js     Telnet        station MA2
@@ -128,7 +132,9 @@ L'app se lance alors en plein écran, sans barre de navigateur.
 
 | Clé | Rôle |
 | --- | --- |
-| `console.throttleMs` | Intervalle minimal entre deux envois (40 ms par défaut) |
+| `console.throttleMs` | Intervalle minimal entre deux envois de fader (40 ms) |
+| `console.burstLimit` | Envois immédiats max par seconde (30 par défaut) |
+| `console.loginTemplate` | Forme de la ligne de login. Défaut : `login "{user}" "{password}"`. Si la station refuse, essayer `login {user} {password}` |
 | `server.accessCode` | Code demandé à l'ouverture. Vide = aucun contrôle |
 | `allowRawCommands` | `false` désactive la ligne de commande libre |
 
@@ -139,15 +145,33 @@ L'app se lance alors en plein écran, sans barre de navigateur.
   "title": "Kontrolgma2",
   "columns": 4,
   "pages": [1, 2, 3, 4],
-  "execButtons": [{ "label": "Look 1", "exec": "1.101" }],
+  "execButtons": [{ "label": "Look 1", "exec": "1.101", "mode": "go" },
+                  { "label": "Strobe", "exec": "1.107", "mode": "flash" }],
   "execFaders":  [{ "label": "Wash",   "exec": "2.101" }],
   "commands":    [{ "label": "Clear", "command": "Clear", "confirm": true }]
 }
 ```
 
-`exec` s'écrit `page.exécuteur` (`1.101`) ou juste le numéro. `confirm: true` ajoute
-une demande de confirmation. `columns` force le nombre de colonnes (sinon adapté à
-la largeur de l'écran).
+`exec` s'écrit `page.exécuteur` (`1.101`) ou juste le numéro. `mode` vaut `go`
+(défaut), `flash` ou `toggle`. `confirm: true` ajoute une demande de confirmation.
+`columns` force le nombre de colonnes (sinon adapté à la largeur de l'écran).
+
+### Masters spéciaux
+
+```json
+"masters": [
+  { "label": "Speed 1", "master": "3.1", "type": "bpm",   "min": 40, "max": 240 },
+  { "label": "Rate 1",  "master": "4.1", "type": "level", "min": 0,  "max": 100 }
+]
+```
+
+`type: "bpm"` ajoute le bouton `TAP`, `÷2` et `×2`, et affiche la valeur en BPM.
+`type: "level"` reste en pourcentage.
+
+> **Relevez vos numéros sur la console** : `Setup → Show → Special Masters`. La
+> numérotation dépend de votre show, et ce dépôt n'en présume rien — `3.1` dans
+> l'exemple vient d'une intégration existante [[10]](https://blt-guide.deepsymmetry.org/beat-link-trigger/8.0.0/Integration_GrandMA2.html),
+> ce n'est pas une garantie pour votre configuration.
 
 ### Gabarits de commande
 
@@ -156,14 +180,24 @@ les traduit avec ces gabarits — modifiables sans toucher au code :
 
 ```json
 "commandTemplates": {
-  "go":     "Go+ Executor {exec}",
-  "goBack": "Go- Executor {exec}",
-  "off":    "Off Executor {exec}",
-  "pause":  "Pause Executor {exec}",
-  "fader":  "Executor {exec} At {value}",
-  "page":   "Page {page}"
+  "go":       "Go+ Executor {exec}",
+  "goBack":   "Go- Executor {exec}",
+  "off":      "Off Executor {exec}",
+  "pause":    "Pause Executor {exec}",
+  "fader":    "Executor {exec} At {value}",
+  "page":     "Page {page}",
+  "flashOn":  "Flash On Executor {exec}",
+  "flashOff": "Flash Off Executor {exec}",
+  "toggle":   "Toggle Executor {exec}",
+  "master":   "SpecialMaster {master} At {value}",
+  "learn":    "Learn SpecialMaster {master}"
 }
 ```
+
+Les formes `Flash On` / `Flash Off` [[8]](https://help.malighting.com/grandMA2/en/help/key_keyword_flash.html),
+`Toggle` [[9]](https://help2.malighting.com/grandMA2/en/help/key_keyword_toggle.html),
+`SpecialMaster … At …` et `Learn SpecialMaster …` [[10]](https://blt-guide.deepsymmetry.org/beat-link-trigger/8.0.0/Integration_GrandMA2.html)
+sont celles documentées par MA ou employées par des intégrations Telnet existantes.
 
 > **À vérifier sur votre version.** Ces gabarits suivent la syntaxe usuelle de la
 > ligne de commande MA2, mais ils n'ont pas été testés sur une console réelle (voir
@@ -195,11 +229,21 @@ là où une croix directionnelle ne fait que des sauts.
 
 ## Utilisation
 
-| Geste | Effet |
+| Geste | Mode `go` (défaut) | Mode `toggle` | Mode `flash` |
+| --- | --- | --- | --- |
+| Appui court | `Go+` | `Toggle` | — |
+| Appui long (0,5 s) | `Off` | `Off` | — |
+| Appui maintenu | — | — | `Flash On` puis `Flash Off` au relâchement |
+
+Le mode se choisit **par touche** dans `config.json` (`"mode": "flash"`). Une touche
+momentanée porte un liseré ambre, une bascule un liseré vert : on distingue au premier
+coup d'œil ce qui reste allumé de ce qui ne dure que l'appui.
+
+| Autre geste | Effet |
 | --- | --- |
-| Appui court sur une touche | `Go+` sur l'exécuteur |
-| Appui long (0,5 s) | `Off` sur l'exécuteur — une barre rouge se remplit |
-| Glisser dans un fader | Niveau 0-100 %, envoyé en continu |
+| Glisser dans un fader | Niveau 0-100 %, envoyé en continu, **multi-touch** |
+| `TAP` (onglet Tempo) | `Learn SpecialMaster` + BPM mesuré affiché |
+| `−` `+` `÷2` `×2` | Réglage direct du master |
 | `P1`…`P4` | Changement de page |
 | Cadenas | **Verrou global** |
 
@@ -218,6 +262,65 @@ hauteurs réduites (≤ 460 px CSS) et resserre automatiquement les cibles. Pour
 exploiter les deux dalles, ouvrez **deux fenêtres** du navigateur : les exécuteurs
 sur la grande, les faders ou le journal sur la petite. Chaque fenêtre est un client
 indépendant, avec son propre verrou.
+
+---
+
+## Busking
+
+Trois choix de conception découlent directement du busking.
+
+### 1. Les touches momentanées sont de vraies touches momentanées
+
+Un strobe ou un banc de blinders ne se déclenche pas, il se **tient**. En mode
+`flash`, l'appui envoie `Flash On Executor …` et le relâchement `Flash Off …` —
+c'est exactement le comportement d'un bouton d'exécuteur physique [[8]](https://help.malighting.com/grandMA2/en/help/key_keyword_flash.html).
+
+La touche **capture le pointeur** : le `Flash Off` part même si le doigt glisse
+hors de la touche pendant l'appui. Un filet supplémentaire déclenche le relâchement
+si l'onglet passe en arrière-plan ou perd le focus — sans quoi un banc resterait
+allumé sur scène après un glissement de doigt.
+
+Les gâchettes d'une manette fonctionnent pareil (`"action": "flash"`) : les deux
+fronts, appui et relâchement, sont suivis.
+
+### 2. Le tempo se tape
+
+L'onglet **Tempo** pilote les Speed Masters en BPM et les Rate Masters en pourcent.
+Le bouton `TAP` envoie `Learn SpecialMaster …` : c'est la console qui mesure l'écart
+entre deux taps. En parallèle, la surface calcule le BPM localement et l'affiche
+(« mesuré ici : 124 BPM ») — pur retour visuel, mais c'est le seul repère disponible
+(voir la limite ci-dessous). `÷2` et `×2` servent les changements de feel à la volée.
+
+Un bouton de manette peut porter le tap (`"action": "tap"`), ce qui laisse les deux
+mains libres.
+
+### 3. Un appui ne fait pas la queue
+
+Les mouvements de fader sont fusionnés et lissés à 40 ms — c'est nécessaire, un doigt
+génère 100+ valeurs par seconde. Mais appliquer ce lissage à un appui serait une
+faute : 40 ms de retard sur un `Flash Off` s'entendent, et sur un tap tempo la gigue
+se convertit directement en erreur de BPM.
+
+Les appuis, changements de page, taps et la ligne de commande passent donc par un
+**chemin d'envoi immédiat**, sans attendre le cycle. Mesuré en test : **1 ms** entre
+la réception du message et l'écriture sur le fil Telnet, contre 40 ms si l'appui
+était mis en file. Un limiteur (30 envois immédiats par seconde, réglable via
+`console.burstLimit`) protège la session ; au-delà, les commandes repassent par la
+file ordonnée sans jamais être perdues — vérifié sur une rafale de 60 appuis.
+
+### La limite à connaître : aucun retour d'état
+
+Le Telnet exécute des commandes, il ne diffuse pas l'état des exécuteurs. **La
+surface ne sait pas ce qui tourne sur la console** : elle est en aveugle, les touches
+n'affichent que votre propre action, pas l'état réel.
+
+En busking c'est la contrainte majeure. Deux parades :
+
+- Le **Web Remote natif** affiche, lui, le retour des séquences et des fixtures [[2]](https://help.malighting.com/grandMA2/en/help/key_remote_control_web_remote.html).
+  Ouvert sur un second onglet ou une seconde dalle, il sert de retour d'état pendant
+  que Kontrolgma2 sert de surface de jeu.
+- L'onglet **Commande** affiche la réponse de la console à chaque commande : c'est
+  le retour brut, utile pour vérifier qu'un `Flash On` a bien été accepté.
 
 ---
 
@@ -250,20 +353,32 @@ console n'a été branchée) :
 npm test
 ```
 
-20 vérifications, toutes au vert : login, traduction Go+/Off/Page, bornage des
-niveaux, rejet des exécuteurs et pages non conformes, neutralisation d'une injection
-de commande, fusion de 61 positions de fader en ≤ 6 commandes avec position finale
-correcte, masquage du mot de passe, relais du retour console.
+30 vérifications, toutes au vert :
+
+- **Session** : login envoyé avec les identifiants de config, retour console relayé,
+  mot de passe masqué dans le journal.
+- **Traduction** : `Go+`, `Off`, `Page`, `Flash On`, `Flash Off`, `Toggle`,
+  `SpecialMaster … At …`, `Learn SpecialMaster …`.
+- **Busking** : le `Flash On` arrive avant le relâchement (pas de mise en file) ;
+  latence du chemin immédiat mesurée à **1 ms** ; rafale de 60 appuis → 60 commandes
+  reçues, aucune perdue.
+- **Fusion** : 61 positions de fader → 4 commandes, position finale exacte.
+- **Validation** : niveaux bornés à 100, BPM borné au maximum déclaré, exécuteurs,
+  pages et numéros de master non conformes rejetés, injection d'une seconde commande
+  par retour chariot neutralisée, aucune commande acceptée sans le code d'accès.
 
 Le rendu de la surface est vérifié dans Chromium en 1024×768 (tablette) et 640×360
-(Thor en paysage), sans erreur JavaScript.
+(Thor en paysage) sur les quatre vues, sans erreur JavaScript. Le tap tempo mesuré
+localement rend 124 BPM sur des taps à 480 ms (attendu 125).
 
 **Non validé, et à faire sur place :**
 
 - La syntaxe des gabarits de commande sur une console ou un onPC réel.
-- Le comportement du login Telnet avec un vrai compte utilisateur MA2.
+- La forme exacte du login (avec ou sans guillemets) sur votre station.
+- Vos numéros de Special Masters.
 - La latence réelle Wi-Fi → console en conditions de scène.
 - Le mapping des axes et boutons du Thor Max (numérotation à confirmer manette en main).
+- Le comportement de `Toggle` et `Flash` sur des exécuteurs réellement assignés.
 
 Testez d'abord sur **grandMA2 onPC**, jamais directement sur un show.
 
@@ -291,3 +406,6 @@ config.example.json    modèle de configuration
 [5] [OSC_Mate — plugin OSC tiers pour grandMA2](https://vldurnov.gumroad.com/l/oscmate)
 [6] [MDN — Writing WebSocket servers (handshake RFC 6455)](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API/Writing_WebSocket_servers)
 [7] [AYN — Thor (caractéristiques : double AMOLED, Snapdragon 8 Gen 2, contrôles Hall effect)](https://www.ayntec.com/products/ayn-thor)
+[8] [MA Lighting — Flash Keyword, grandMA2](https://help.malighting.com/grandMA2/en/help/key_keyword_flash.html)
+[9] [MA Lighting — Toggle Keyword, grandMA2](https://help2.malighting.com/grandMA2/en/help/key_keyword_toggle.html)
+[10] [Beat Link Trigger — intégration grandMA2 (Telnet 30000, SpecialMaster, Learn)](https://blt-guide.deepsymmetry.org/beat-link-trigger/8.0.0/Integration_GrandMA2.html)

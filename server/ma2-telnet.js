@@ -30,8 +30,15 @@ class MA2Telnet extends EventEmitter {
     this.port = opts.port || 30000;
     this.user = opts.user;
     this.password = opts.password;
+    // Guillemets par defaut : forme employee par les integrations Telnet MA2
+    // existantes, et seule qui accepte un identifiant contenant un espace.
+    // Basculer sur 'login {user} {password}' si la station refuse le login.
+    this.loginTemplate = opts.loginTemplate || 'login "{user}" "{password}"';
     this.throttleMs = opts.throttleMs || 40;   // ~25 rafraichissements/s
     this.maxPerFlush = opts.maxPerFlush || 6;  // garde-fou anti-saturation
+    this.burstLimit = opts.burstLimit || 30;   // envois immediats max par seconde
+    this.burstStart = 0;
+    this.burstCount = 0;
 
     this.socket = null;
     this.state = 'offline';   // offline | connecting | online
@@ -61,7 +68,9 @@ class MA2Telnet extends EventEmitter {
       this.retryDelay = 1000;
       this._setState('online');
       // Login immediat : tant qu'il n'est pas passe, la station repond "guest".
-      this._write('login ' + this.user + ' ' + this.password);
+      this._write(this.loginTemplate
+        .replace('{user}', this.user)
+        .replace('{password}', this.password));
       this._startFlush();
     });
 
@@ -100,6 +109,34 @@ class MA2Telnet extends EventEmitter {
     if (!this.online) return false;
     if (key) this.pending.set(key, cmd);
     else this.queue.push(cmd);
+    return true;
+  }
+
+  /**
+   * Envoi sans attendre le prochain cycle, pour tout ce qui est sensible a la
+   * latence en busking : appui et relachement d'un flash, tap tempo, Go.
+   * Attendre 40 ms sur un Flash Off s'entend ; sur un tap tempo, la gigue se
+   * traduit directement en erreur de BPM.
+   *
+   * Un limiteur garde la session : au-dela de burstLimit envois dans la
+   * seconde, on repasse par la file d'attente ordonnee.
+   */
+  sendNow(command) {
+    const cmd = String(command || '').trim();
+    if (!cmd) return false;
+    if (!this.online) return false;
+
+    const now = Date.now();
+    if (now - this.burstStart > 1000) {
+      this.burstStart = now;
+      this.burstCount = 0;
+    }
+    if (this.burstCount >= this.burstLimit) {
+      this.queue.push(cmd);
+      return true;
+    }
+    this.burstCount++;
+    this._write(cmd);
     return true;
   }
 

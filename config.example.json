@@ -6,7 +6,9 @@
     "port": 30000,
     "user": "remote",
     "password": "remote",
-    "throttleMs": 40
+    "loginTemplate": "login \"{user}\" \"{password}\"",
+    "throttleMs": 40,
+    "burstLimit": 30
   },
 
   "server": {
@@ -22,46 +24,66 @@
     "off": "Off Executor {exec}",
     "pause": "Pause Executor {exec}",
     "fader": "Executor {exec} At {value}",
-    "page": "Page {page}"
+    "page": "Page {page}",
+    "flashOn": "Flash On Executor {exec}",
+    "flashOff": "Flash Off Executor {exec}",
+    "toggle": "Toggle Executor {exec}",
+    "master": "SpecialMaster {master} At {value}",
+    "learn": "Learn SpecialMaster {master}"
   },
 
   "surface": {
     "title": "Kontrolgma2",
+    "columns": 4,
     "pages": [1, 2, 3, 4],
+
+    "_execButtons": "mode : \"go\" (tap = Go+, appui long = Off), \"flash\" (momentane), \"toggle\" (bascule)",
     "execButtons": [
-      { "label": "Look 1", "exec": "1.101" },
-      { "label": "Look 2", "exec": "1.102" },
-      { "label": "Look 3", "exec": "1.103" },
-      { "label": "Look 4", "exec": "1.104" },
-      { "label": "Chase 1", "exec": "1.105" },
-      { "label": "Chase 2", "exec": "1.106" },
-      { "label": "FX 1", "exec": "1.107" },
-      { "label": "FX 2", "exec": "1.108" }
+      { "label": "Look 1", "exec": "1.101", "mode": "go" },
+      { "label": "Look 2", "exec": "1.102", "mode": "go" },
+      { "label": "Look 3", "exec": "1.103", "mode": "go" },
+      { "label": "Look 4", "exec": "1.104", "mode": "go" },
+      { "label": "Chase Bleu", "exec": "1.105", "mode": "toggle" },
+      { "label": "Chase Ambre", "exec": "1.106", "mode": "toggle" },
+      { "label": "Strobe", "exec": "1.107", "mode": "flash" },
+      { "label": "Blinders", "exec": "1.108", "mode": "flash" }
     ],
+
     "execFaders": [
       { "label": "Wash", "exec": "2.101" },
       { "label": "Spots", "exec": "2.102" },
-      { "label": "Back", "exec": "2.103" },
+      { "label": "Contres", "exec": "2.103" },
       { "label": "Beams", "exec": "2.104" }
     ],
+
+    "_masters": "Numeros a relever sur la console : Setup -> Show -> Special Masters. type \"bpm\" ajoute le TAP, ÷2 et ×2.",
+    "masters": [
+      { "label": "Speed 1", "master": "3.1", "type": "bpm", "min": 40, "max": 240, "value": 120 },
+      { "label": "Speed 2", "master": "3.2", "type": "bpm", "min": 40, "max": 240, "value": 120 },
+      { "label": "Rate 1", "master": "4.1", "type": "level", "min": 0, "max": 100, "value": 100 }
+    ],
+
     "commands": [
       { "label": "Clear", "command": "Clear" },
-      { "label": "Off Exec Thru", "command": "Off Executor 1.101 Thru 1.108", "confirm": true }
+      { "label": "Off tous", "command": "Off Executor 1.101 Thru 1.108", "confirm": true }
     ]
   },
 
   "gamepad": {
     "enabled": true,
     "deadzone": 0.06,
+    "_axisFaders": "axes 0/1 = stick gauche X/Y, 2/3 = stick droit. invert : stick vers le haut = niveau haut.",
     "axisFaders": [
       { "axis": 1, "invert": true, "exec": "2.101", "label": "Stick G" },
       { "axis": 3, "invert": true, "exec": "2.102", "label": "Stick D" }
     ],
+    "_buttons": "actions : go, off, goback, pause, toggle, flash (momentane, appui ET relachement), tap, pageUp, pageDown, cmd",
     "buttons": [
       { "button": 0, "action": "go", "exec": "1.101", "label": "A" },
-      { "button": 1, "action": "off", "exec": "1.101", "label": "B" },
-      { "button": 2, "action": "go", "exec": "1.102", "label": "X" },
-      { "button": 3, "action": "off", "exec": "1.102", "label": "Y" },
+      { "button": 1, "action": "toggle", "exec": "1.105", "label": "B" },
+      { "button": 6, "action": "flash", "exec": "1.107", "label": "gachette G = strobe" },
+      { "button": 7, "action": "flash", "exec": "1.108", "label": "gachette D = blinders" },
+      { "button": 9, "action": "tap", "master": "3.1", "label": "Start = tap tempo" },
       { "button": 4, "action": "pageDown", "label": "LB" },
       { "button": 5, "action": "pageUp", "label": "RB" }
     ]

@@ -22,6 +22,7 @@
     execGrid: document.getElementById('exec-grid'),
     cmdButtons: document.getElementById('cmd-buttons'),
     faderRow: document.getElementById('fader-row'),
+    masters: document.getElementById('masters'),
     cmdForm: document.getElementById('cmdline-form'),
     cmdInput: document.getElementById('cmdline'),
     log: document.getElementById('log'),
@@ -40,7 +41,8 @@
   let gamepadCfg = {};
   let currentPage = null;
   const faders = new Map();   // exec -> {value, fill, handle, readout, node}
-  const lastSent = new Map(); // exec -> horodatage du dernier envoi
+  const lastSent = new Map(); // cle -> horodatage du dernier envoi
+  const tapHistory = new Map(); // master -> horodatages des derniers taps
 
   const store = {
     read() {
@@ -162,6 +164,7 @@
     buildExecButtons(surface.execButtons || []);
     buildCommandButtons(surface.commands || []);
     buildFaders(surface.execFaders || []);
+    buildMasters(surface.masters || []);
   }
 
   function buildPages(pages) {
@@ -188,15 +191,61 @@
     }
   }
 
-  /** Tap = Go+, appui long = Off. Un seul bouton, deux gestes. */
+  /**
+   * Trois modes de touche, choisis par exécuteur dans config.json :
+   *
+   *  - "go" (defaut) : tap = Go+, appui long = Off
+   *  - "flash"       : momentane, Flash On a l'appui, Flash Off au relachement
+   *  - "toggle"      : tap = Toggle, appui long = Off
+   *
+   * Le mode flash est celui du busking : la lumiere ne dure que le temps de
+   * l'appui. Il capture le pointeur, donc le Flash Off part meme si le doigt
+   * glisse hors de la touche - sinon un banc reste allume.
+   */
   function execButton(item) {
+    const mode = item.mode === 'flash' ? 'flash' : item.mode === 'toggle' ? 'toggle' : 'go';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'exec';
+    btn.dataset.mode = mode;
     btn.innerHTML = '<span class="label"></span><span class="ref"></span>';
     btn.querySelector('.label').textContent = item.label || item.exec;
-    btn.querySelector('.ref').textContent = 'Exec ' + item.exec;
+    btn.querySelector('.ref').textContent =
+      (mode === 'flash' ? 'Flash ' : mode === 'toggle' ? 'Toggle ' : 'Exec ') + item.exec;
 
+    if (mode === 'flash') {
+      let held = false;
+
+      const press = (event) => {
+        event.preventDefault();
+        if (held) return;
+        held = true;
+        btn.classList.add('is-hit');
+        try { btn.setPointerCapture(event.pointerId); } catch (e) { /* souris */ }
+        if (send({ t: 'exec', action: 'flashon', exec: item.exec })) buzz(12);
+      };
+
+      const release = (event) => {
+        if (event) event.preventDefault();
+        if (!held) return;
+        held = false;
+        btn.classList.remove('is-hit');
+        send({ t: 'exec', action: 'flashoff', exec: item.exec });
+      };
+
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      // Filet de securite : onglet masque ou perte de focus en pleine tenue.
+      window.addEventListener('blur', () => release(null));
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) release(null);
+      });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      return btn;
+    }
+
+    // Modes go et toggle : appui long = Off.
     let holdTimer = null;
     let fired = false;
 
@@ -216,7 +265,8 @@
       clearTimeout(holdTimer);
       btn.classList.remove('is-holding');
       if (fired) return;
-      if (send({ t: 'exec', action: 'go', exec: item.exec })) buzz(12);
+      const action = mode === 'toggle' ? 'toggle' : 'go';
+      if (send({ t: 'exec', action, exec: item.exec })) buzz(12);
     };
 
     const cancel = () => {
@@ -290,22 +340,25 @@
       return Math.max(0, Math.min(100, Math.round(ratio * 100)));
     };
 
-    let dragging = false;
+    // Le pointeur actif est identifie : en busking on attrape trois faders a
+    // la fois, et un doigt ne doit jamais piloter le fader d'un autre.
+    let activePointer = null;
 
     track.addEventListener('pointerdown', (event) => {
       event.preventDefault();
-      dragging = true;
-      track.setPointerCapture(event.pointerId);
+      if (activePointer !== null) return;
+      activePointer = event.pointerId;
+      try { track.setPointerCapture(event.pointerId); } catch (e) { /* souris */ }
       pushFader(item.exec, valueFromEvent(event), true);
     });
     track.addEventListener('pointermove', (event) => {
-      if (!dragging) return;
+      if (event.pointerId !== activePointer) return;
       event.preventDefault();
       pushFader(item.exec, valueFromEvent(event), false);
     });
     const stop = (event) => {
-      if (!dragging) return;
-      dragging = false;
+      if (event.pointerId !== activePointer) return;
+      activePointer = null;
       // Dernier envoi non filtre : la position finale doit toujours arriver.
       pushFader(item.exec, valueFromEvent(event), true);
     };
@@ -333,6 +386,131 @@
     if (!force && now - previous < SEND_INTERVAL_MS) return;
     lastSent.set(exec, now);
     send({ t: 'fader', exec, value });
+  }
+
+  // ------------------------------------------------------------ masters et tempo
+
+  /**
+   * Masters speciaux : Speed Masters (en BPM) et Rate/Grand Masters (en %).
+   * En busking c'est le vrai poste de pilotage : la vitesse des chases se
+   * regle en direct, au tap, sur la musique.
+   */
+  function buildMasters(items) {
+    el.masters.textContent = '';
+    if (!items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'masters-empty';
+      empty.textContent =
+        'Aucun master déclaré. Ajouter "masters" dans config.json '
+        + '(numéros à relever sur la console, Setup → Show → Special Masters).';
+      el.masters.appendChild(empty);
+      return;
+    }
+    for (const item of items) {
+      if (!item || !item.master) continue;
+      el.masters.appendChild(masterRow(item));
+    }
+  }
+
+  function masterRow(item) {
+    const isBpm = item.type === 'bpm';
+    const min = Number.isFinite(item.min) ? item.min : (isBpm ? 40 : 0);
+    const max = Number.isFinite(item.max) ? item.max : (isBpm ? 240 : 100);
+    const step = Number.isFinite(item.step) ? item.step : 1;
+    let value = Number.isFinite(item.value) ? item.value : (isBpm ? 120 : 100);
+
+    const row = document.createElement('div');
+    row.className = 'master';
+    row.innerHTML =
+      '<div class="master-head">' +
+        '<span class="master-label"></span>' +
+        '<span class="master-ref"></span>' +
+        '<span class="master-value"></span>' +
+      '</div>' +
+      '<div class="master-controls">' +
+        (isBpm ? '<button type="button" class="tap">TAP</button>' : '') +
+        '<button type="button" class="step" data-delta="-1">−</button>' +
+        '<input type="range" class="master-range" />' +
+        '<button type="button" class="step" data-delta="1">+</button>' +
+        (isBpm ? '<button type="button" class="half">÷2</button>'
+               + '<button type="button" class="double">×2</button>' : '') +
+      '</div>' +
+      (isBpm ? '<div class="master-tapped"></div>' : '');
+
+    row.querySelector('.master-label').textContent = item.label || item.master;
+    row.querySelector('.master-ref').textContent = 'SpecialMaster ' + item.master;
+
+    const readout = row.querySelector('.master-value');
+    const range = row.querySelector('.master-range');
+    const tapped = row.querySelector('.master-tapped');
+    range.min = String(min);
+    range.max = String(max);
+    range.step = String(step);
+
+    const unit = isBpm ? ' BPM' : ' %';
+    const render = () => { readout.textContent = value + unit; range.value = String(value); };
+
+    const apply = (next, force) => {
+      value = Math.max(min, Math.min(max, Math.round(next)));
+      render();
+      pushMaster(item.master, value, min, max, force);
+    };
+
+    range.addEventListener('input', () => apply(Number(range.value), false));
+    range.addEventListener('change', () => apply(Number(range.value), true));
+    for (const btn of row.querySelectorAll('.step')) {
+      btn.addEventListener('click', () => apply(value + Number(btn.dataset.delta) * step, true));
+    }
+    const half = row.querySelector('.half');
+    if (half) half.addEventListener('click', () => apply(value / 2, true));
+    const double = row.querySelector('.double');
+    if (double) double.addEventListener('click', () => apply(value * 2, true));
+
+    const tap = row.querySelector('.tap');
+    if (tap) {
+      tap.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        onTap(item.master, tapped);
+      });
+      tap.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    render();
+    return row;
+  }
+
+  /**
+   * Le tap part immediatement vers la console (`Learn SpecialMaster`), qui
+   * mesure elle-meme l'ecart entre deux taps. On calcule en parallele le BPM
+   * localement, uniquement pour l'afficher : sans retour d'etat de la console,
+   * c'est le seul repere visuel du busker.
+   */
+  function onTap(master, readout) {
+    if (!send({ t: 'tap', master })) return;
+    buzz(18);
+
+    const now = performance.now();
+    const history = tapHistory.get(master) || [];
+    // Plus de 2 s entre deux taps : nouvelle mesure.
+    const taps = (history.length && now - history[history.length - 1] > 2000) ? [now]
+      : history.concat(now).slice(-5);
+    tapHistory.set(master, taps);
+
+    if (taps.length < 2) {
+      if (readout) readout.textContent = 'tap…';
+      return;
+    }
+    const span = taps[taps.length - 1] - taps[0];
+    const bpm = Math.round(60000 / (span / (taps.length - 1)));
+    if (readout) readout.textContent = 'mesuré ici : ' + bpm + ' BPM (' + taps.length + ' taps)';
+  }
+
+  function pushMaster(master, value, min, max, force) {
+    const key = 'master:' + master;
+    const now = performance.now();
+    if (!force && now - (lastSent.get(key) || 0) < SEND_INTERVAL_MS) return;
+    lastSent.set(key, now);
+    send({ t: 'master', master, value, min, max });
   }
 
   // ------------------------------------------------------------ verrou et vues
@@ -437,6 +615,14 @@
           const pressed = !!(button && (button.pressed || button.value > 0.5));
           if (pressed === wasPressed.get(i)) continue;
           wasPressed.set(i, pressed);
+          if (map.action === 'flash') {
+            // Gachette tenue = banc tenu : les deux fronts comptent.
+            if (map.exec) {
+              send({ t: 'exec', action: pressed ? 'flashon' : 'flashoff', exec: map.exec });
+            }
+            if (pressed) buzz(12);
+            continue;
+          }
           if (pressed) triggerGamepadAction(map);
         }
       }
@@ -470,6 +656,9 @@
         }
         break;
       }
+      case 'tap':
+        if (map.master) onTap(map.master, null);
+        return; // onTap gere deja le retour haptique
       case 'cmd':
         if (map.command) send({ t: 'cmd', command: map.command });
         break;

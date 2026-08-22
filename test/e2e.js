@@ -21,6 +21,7 @@ const HTTP_PORT = 38080;
 const ACCESS_CODE = '2468';
 
 const received = [];
+const stamps = [];
 let failures = 0;
 
 function check(label, condition, detail) {
@@ -47,7 +48,7 @@ function startFakeConsole() {
         const lines = buffer.split('\r\n');
         buffer = lines.pop();
         for (const line of lines) {
-          if (line.trim()) received.push(line.trim());
+          if (line.trim()) { received.push(line.trim()); stamps.push(Date.now()); }
           socket.write('ok\r\n');
         }
       });
@@ -75,6 +76,7 @@ function writeConfig() {
       pages: [1, 2],
       execButtons: [{ label: 'A', exec: '1.101' }],
       execFaders: [{ label: 'F', exec: '2.101' }],
+      masters: [{ label: 'Speed 1', master: '3.1', type: 'bpm', min: 40, max: 240 }],
       commands: [],
     },
     gamepad: { enabled: false },
@@ -125,7 +127,7 @@ async function main() {
 
   console.log('\nSession Telnet');
   check('login envoye avec les identifiants de config.json',
-    received.some((l) => l === 'login remote secret'),
+    received.some((l) => l === 'login "remote" "secret"'),
     'recu : ' + JSON.stringify(received));
 
   const { ws, inbox } = await openSurface();
@@ -207,6 +209,68 @@ async function main() {
   check('la derniere position atteint bien la console',
     faderLines[faderLines.length - 1] === 'Executor 2.101 At 60',
     JSON.stringify(faderLines));
+
+
+  // --- busking : touches momentanees ------------------------------------
+  received.length = 0;
+  ws.send(JSON.stringify({ t: 'exec', action: 'flashon', exec: '1.107' }));
+  await wait(120);
+  const afterFlashOn = received.slice();
+  ws.send(JSON.stringify({ t: 'exec', action: 'flashoff', exec: '1.107' }));
+  ws.send(JSON.stringify({ t: 'exec', action: 'toggle', exec: '1.105' }));
+  await wait(250);
+  console.log('\nBusking : flash et toggle');
+  check('Flash On traduit', received.includes('Flash On Executor 1.107'),
+    JSON.stringify(received));
+  check('Flash Off traduit', received.includes('Flash Off Executor 1.107'),
+    JSON.stringify(received));
+  check('Toggle traduit', received.includes('Toggle Executor 1.105'),
+    JSON.stringify(received));
+  check('le Flash On ne traine pas dans une file (arrive avant le relachement)',
+    afterFlashOn.includes('Flash On Executor 1.107'),
+    'apres 120 ms : ' + JSON.stringify(afterFlashOn));
+
+  // --- latence des envois immediats -------------------------------------
+  received.length = 0;
+  stamps.length = 0;
+  const sentAt = Date.now();
+  ws.send(JSON.stringify({ t: 'exec', action: 'go', exec: '1.101' }));
+  await wait(200);
+  const latency = stamps.length ? stamps[0] - sentAt : Infinity;
+  console.log('\nLatence du chemin immediat');
+  check('un Go part sans attendre le cycle de 30 ms (mesure : ' + latency + ' ms)',
+    latency < 30, 'latence ' + latency + ' ms');
+
+  // --- masters de vitesse et tap tempo ----------------------------------
+  received.length = 0;
+  ws.send(JSON.stringify({ t: 'master', master: '3.1', value: 128, min: 40, max: 240 }));
+  await wait(200);
+  ws.send(JSON.stringify({ t: 'tap', master: '3.1' }));
+  await wait(200);
+  console.log('\nMasters et tap tempo');
+  check('BPM hors plage 0-100 accepte pour un Speed Master',
+    received.includes('SpecialMaster 3.1 At 128'), JSON.stringify(received));
+  check('tap tempo traduit en Learn',
+    received.includes('Learn SpecialMaster 3.1'), JSON.stringify(received));
+
+  received.length = 0;
+  ws.send(JSON.stringify({ t: 'master', master: '3.1', value: 9999, min: 40, max: 240 }));
+  ws.send(JSON.stringify({ t: 'master', master: 'Delete Sequence 1', value: 100 }));
+  await wait(250);
+  check('BPM borne au maximum declare',
+    received.includes('SpecialMaster 3.1 At 240'), JSON.stringify(received));
+  check('numero de master non conforme rejete',
+    !received.some((l) => l.includes('Delete')), JSON.stringify(received));
+
+  // --- rafale : le limiteur ne perd aucune commande ---------------------
+  received.length = 0;
+  for (let i = 0; i < 60; i++) {
+    ws.send(JSON.stringify({ t: 'exec', action: 'go', exec: '1.101' }));
+  }
+  await wait(1200);
+  console.log('\nRafale de 60 appuis');
+  check('aucun appui perdu malgre le limiteur (recu ' + received.length + '/60)',
+    received.length === 60, received.length + ' commandes recues');
 
   // --- le mot de passe ne fuit pas dans le journal ----------------------
   console.log('\nJournal');
