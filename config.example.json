@@ -1,0 +1,69 @@
+{
+  "_lisez_moi": "Copier ce fichier en config.json et adapter. config.json est ignore par Git : il contient le mot de passe Telnet.",
+
+  "console": {
+    "host": "192.168.0.10",
+    "port": 30000,
+    "user": "remote",
+    "password": "remote",
+    "throttleMs": 40
+  },
+
+  "server": {
+    "port": 8080,
+    "accessCode": ""
+  },
+
+  "allowRawCommands": true,
+
+  "commandTemplates": {
+    "go": "Go+ Executor {exec}",
+    "goBack": "Go- Executor {exec}",
+    "off": "Off Executor {exec}",
+    "pause": "Pause Executor {exec}",
+    "fader": "Executor {exec} At {value}",
+    "page": "Page {page}"
+  },
+
+  "surface": {
+    "title": "Kontrolgma2",
+    "pages": [1, 2, 3, 4],
+    "execButtons": [
+      { "label": "Look 1", "exec": "1.101" },
+      { "label": "Look 2", "exec": "1.102" },
+      { "label": "Look 3", "exec": "1.103" },
+      { "label": "Look 4", "exec": "1.104" },
+      { "label": "Chase 1", "exec": "1.105" },
+      { "label": "Chase 2", "exec": "1.106" },
+      { "label": "FX 1", "exec": "1.107" },
+      { "label": "FX 2", "exec": "1.108" }
+    ],
+    "execFaders": [
+      { "label": "Wash", "exec": "2.101" },
+      { "label": "Spots", "exec": "2.102" },
+      { "label": "Back", "exec": "2.103" },
+      { "label": "Beams", "exec": "2.104" }
+    ],
+    "commands": [
+      { "label": "Clear", "command": "Clear" },
+      { "label": "Off Exec Thru", "command": "Off Executor 1.101 Thru 1.108", "confirm": true }
+    ]
+  },
+
+  "gamepad": {
+    "enabled": true,
+    "deadzone": 0.06,
+    "axisFaders": [
+      { "axis": 1, "invert": true, "exec": "2.101", "label": "Stick G" },
+      { "axis": 3, "invert": true, "exec": "2.102", "label": "Stick D" }
+    ],
+    "buttons": [
+      { "button": 0, "action": "go", "exec": "1.101", "label": "A" },
+      { "button": 1, "action": "off", "exec": "1.101", "label": "B" },
+      { "button": 2, "action": "go", "exec": "1.102", "label": "X" },
+      { "button": 3, "action": "off", "exec": "1.102", "label": "Y" },
+      { "button": 4, "action": "pageDown", "label": "LB" },
+      { "button": 5, "action": "pageUp", "label": "RB" }
+    ]
+  }
+}

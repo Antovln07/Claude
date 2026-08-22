@@ -39,3 +39,6 @@ temp/
 ~$*.docx
 ~$*.xlsx
 ~$*.pptx
+
+# Configuration locale : contient le mot de passe Telnet de la console
+config.json

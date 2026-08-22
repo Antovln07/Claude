@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Kontrolgma2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0b0d10" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span id="status-dot" class="dot" data-state="offline"></span>
+      <span class="brand-name" id="title">Kontrolgma2</span>
+      <span class="brand-state" id="status-text">hors ligne</span>
+    </div>
+    <nav class="pages" id="pages" aria-label="Pages"></nav>
+    <button id="lock" class="lock is-locked" type="button" aria-pressed="true">
+      <span class="lock-icon">🔒</span><span class="lock-label">Verrouillé</span>
+    </button>
+  </header>
+
+  <main>
+    <section id="view-execs" class="view">
+      <div class="grid" id="exec-grid"></div>
+      <div class="grid grid-cmd" id="cmd-buttons"></div>
+    </section>
+
+    <section id="view-faders" class="view" hidden>
+      <div class="faders" id="fader-row"></div>
+    </section>
+
+    <section id="view-cmd" class="view" hidden>
+      <form class="cmdline" id="cmdline-form" autocomplete="off">
+        <input type="text" id="cmdline" placeholder="Ligne de commande grandMA2…"
+               autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" />
+        <button type="submit" class="send">Envoyer</button>
+      </form>
+      <div class="gamepad-state" id="gamepad-state" hidden></div>
+      <div class="log" id="log" role="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Vues">
+    <button type="button" class="tab is-active" data-view="execs">Exécuteurs</button>
+    <button type="button" class="tab" data-view="faders">Faders</button>
+    <button type="button" class="tab" data-view="cmd">Commande</button>
+  </nav>
+
+  <div id="gate" class="gate" hidden>
+    <form class="gate-card" id="gate-form">
+      <h1>Kontrolgma2</h1>
+      <p>Code d'accès requis.</p>
+      <input type="password" id="gate-code" inputmode="numeric" autocomplete="off" />
+      <button type="submit">Déverrouiller</button>
+      <p class="gate-error" id="gate-error" hidden>Code refusé.</p>
+    </form>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
