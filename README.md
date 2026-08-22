@@ -108,6 +108,28 @@ cp config.example.json config.json
 npm start
 ```
 
+### Essayer sans console : le mode démo
+
+Avant de brancher quoi que ce soit, la surface tourne seule :
+
+```bash
+npm run demo          # génère public/demo.html
+```
+
+Ouvrez `public/demo.html` dans un navigateur, ou `http://<ip>:8080/demo.html`
+si le bridge tourne. Aucune console, aucun réseau : le journal affiche la
+commande Telnet exacte que chaque geste **aurait** envoyée.
+
+C'est le bon moment pour vérifier ce qui ne dépend pas de la console : taille des
+touches sous le pouce, tenue d'un flash, précision du tap tempo, réponse des
+sticks du Thor. Et pour relire la syntaxe des gabarits avant de les envoyer pour
+de vrai.
+
+La démo est **construite depuis les vraies sources** : elle assemble
+`index.html`, `style.css` et `app.js`, et n'insère qu'un faux WebSocket qui
+rejoue le protocole du bridge. Elle ne peut donc pas dériver de l'application
+réelle. `config.example.json` fournit sa mise en page.
+
 ### 3. Sur la tablette ou le Thor
 
 Ouvrez `http://<ip-de-la-machine>:8080`.
@@ -392,6 +414,7 @@ server/ma2-telnet.js   session Telnet : login, reconnexion, lissage du débit
 server/ws.js           serveur WebSocket minimal (RFC 6455), sans dépendance
 public/                surface : index.html, app.js, style.css, icône, manifeste
 test/e2e.js            test de bout en bout avec fausse console
+tools/build-demo.js    génère la démo autonome depuis les vraies sources
 config.example.json    modèle de configuration
 ```
 

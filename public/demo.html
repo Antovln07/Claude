@@ -1,0 +1,1405 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#0b0d10" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Kontrolgma2</title>
+<style>
+/* Kontrolgma2 - surface de controle grandMA2.
+   Palette sombre assumee : la surface est tenue en regie, dans le noir. */
+
+:root {
+  --bg: #0b0d10;
+  --panel: #14181d;
+  --panel-hi: #1c2229;
+  --line: #262d36;
+  --text: #e8edf2;
+  --muted: #8b97a6;
+  --accent: #ff9f1c;      /* ambre : rappel des touches executeur MA2 */
+  --accent-dim: #6b4308;
+  --live: #2ecc71;
+  --warn: #e74c3c;
+  --radius: 12px;
+  --tap: 56px;            /* cible tactile minimale, gants compris */
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* ---------------------------------------------------------------- barre haute */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.brand-name { font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
+.brand-state { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+.dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 8px currentColor;
+  flex: 0 0 auto;
+}
+.dot[data-state="online"] { background: var(--live); }
+.dot[data-state="connecting"] { background: var(--accent); }
+
+.pages {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pages::-webkit-scrollbar { display: none; }
+
+.pages button {
+  min-width: 40px; height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-hi);
+  color: var(--muted);
+  font-size: 13px; font-weight: 600;
+}
+.pages button.is-active {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.lock {
+  display: flex; align-items: center; gap: 5px;
+  height: 34px; padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-hi);
+  color: var(--muted);
+  font-size: 12px; font-weight: 600;
+  flex: 0 0 auto;
+}
+.lock.is-locked { border-color: var(--warn); color: var(--warn); }
+.lock:not(.is-locked) { border-color: var(--live); color: var(--live); }
+.lock-label { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- vues */
+
+main { flex: 1 1 auto; min-height: 0; position: relative; }
+
+.view {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  gap: 8px; padding: 8px;
+  overflow-y: auto;
+}
+.view[hidden] { display: none; }
+
+/* Matrice d'executeurs : les touches remplissent la hauteur disponible,
+   comme un bloc d'executeurs de console, au lieu de flotter en haut. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), 1fr);
+  grid-auto-rows: minmax(var(--tap), 1fr);
+  gap: 8px;
+  flex: 1 1 auto;
+}
+.grid-cmd {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-auto-rows: var(--tap);
+  flex: 0 0 auto;
+}
+
+.exec {
+  min-height: var(--tap);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel));
+  color: var(--text);
+  font-size: 14px; font-weight: 600;
+  text-align: center;
+  transition: transform .06s, background .12s, border-color .12s;
+}
+.exec .ref { font-size: 11px; font-weight: 500; color: var(--muted); }
+.exec:active, .exec.is-hit {
+  transform: scale(.97);
+  background: var(--accent-dim);
+  border-color: var(--accent);
+}
+.exec[data-kind="cmd"] { font-size: 13px; border-style: dashed; }
+
+/* Appui long = Off, indique par une bande qui se remplit. */
+.exec::after {
+  content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 0;
+  background: var(--warn);
+}
+.exec { position: relative; overflow: hidden; }
+.exec.is-holding::after { width: 100%; transition: width .5s linear; }
+
+/* ---------------------------------------------------------------- faders */
+
+.faders {
+  flex: 1 1 auto;
+  display: flex; gap: 8px;
+  min-height: 0;
+}
+
+.fader {
+  flex: 1 1 0;
+  display: flex; flex-direction: column; gap: 6px;
+  min-width: 54px;
+}
+
+.fader-track {
+  position: relative;
+  flex: 1 1 auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow: hidden;
+  touch-action: none;   /* indispensable : le geste pilote le fader, pas le scroll */
+}
+.fader-fill {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: 0%;
+  background: linear-gradient(180deg, var(--accent), var(--accent-dim));
+}
+.fader-handle {
+  position: absolute; left: 0; right: 0;
+  height: 3px;
+  background: var(--text);
+  bottom: 0;
+}
+.fader-value {
+  position: absolute; top: 6px; left: 0; right: 0;
+  text-align: center; font-size: 13px; font-weight: 700;
+  color: var(--text); text-shadow: 0 1px 3px #000;
+}
+.fader-label {
+  text-align: center; font-size: 12px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fader-ref { text-align: center; font-size: 10px; color: var(--muted); }
+.fader.is-gamepad .fader-label { color: var(--accent); }
+
+/* ---------------------------------------------------------------- commande */
+
+.cmdline { display: flex; gap: 6px; flex: 0 0 auto; }
+.cmdline input {
+  flex: 1 1 auto; min-width: 0; height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); color: var(--text);
+  font: 15px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  user-select: text;
+}
+.cmdline input:focus { outline: none; border-color: var(--accent); }
+.send {
+  height: 44px; padding: 0 16px;
+  border: 1px solid var(--accent); border-radius: 10px;
+  background: var(--accent-dim); color: var(--accent);
+  font-weight: 650;
+}
+
+.gamepad-state {
+  padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted); font-size: 12px;
+}
+
+.log {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: #07090b;
+  font: 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  user-select: text;
+}
+.log div { white-space: pre-wrap; word-break: break-word; }
+.log .tx { color: var(--accent); }
+.log .rx { color: var(--muted); }
+.log .sys { color: var(--warn); }
+
+/* ---------------------------------------------------------------- onglets */
+
+.tabbar {
+  display: flex;
+  flex: 0 0 auto;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.tab {
+  flex: 1 1 0;
+  height: 50px;
+  border: 0; background: transparent;
+  color: var(--muted);
+  font-size: 13px; font-weight: 600;
+}
+.tab.is-active { color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
+
+/* ---------------------------------------------------------------- code d'acces */
+
+.gate {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(6, 8, 10, .96);
+}
+.gate[hidden] { display: none; }
+.gate-card {
+  width: min(320px, 86vw);
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 22px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--panel);
+  text-align: center;
+}
+.gate-card h1 { margin: 0; font-size: 19px; }
+.gate-card p { margin: 0; color: var(--muted); font-size: 13px; }
+.gate-card input {
+  height: 46px; text-align: center; letter-spacing: 4px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-hi); color: var(--text); font-size: 18px;
+}
+.gate-card button {
+  height: 46px;
+  border: 1px solid var(--accent); border-radius: 10px;
+  background: var(--accent-dim); color: var(--accent);
+  font-size: 15px; font-weight: 650;
+}
+.gate-error { color: var(--warn); }
+
+@media (max-width: 560px) { :root { --cols: 2; } }
+@media (min-width: 1200px) { :root { --cols: 5; } }
+
+/* Ecran secondaire de l'AYN Thor (3,92") ou telephone en paysage :
+   on resserre tout pour garder les cibles atteignables. */
+@media (max-height: 460px) {
+  :root { --tap: 46px; }
+  .topbar { padding: 4px 8px; }
+  .brand-state, .lock-label { display: none; }
+  .tab { height: 42px; font-size: 12px; }
+  .grid { gap: 6px; }
+  .exec { font-size: 12px; }
+}
+
+/* ---------------------------------------------------------------- busking */
+
+/* Une touche momentanee doit se distinguer au premier regard d'une touche
+   qui reste allumee : liseré ambre et libellé de mode. */
+.exec[data-mode="flash"] { border-left: 3px solid var(--accent); }
+.exec[data-mode="toggle"] { border-left: 3px solid var(--live); }
+.exec[data-mode="flash"].is-hit,
+.exec[data-mode="flash"]:active {
+  background: var(--accent);
+  color: #10130f;
+}
+.exec[data-mode="flash"].is-hit .ref { color: #3a2b06; }
+/* Pas de barre d'appui long en mode flash : le geste n'existe pas. */
+.exec[data-mode="flash"].is-holding::after { width: 0; }
+
+.masters { display: flex; flex-direction: column; gap: 10px; }
+.masters-empty { margin: 0; color: var(--muted); font-size: 13px; }
+
+.master {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.master-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.master-label { font-weight: 650; }
+.master-ref { color: var(--muted); font-size: 11px; }
+.master-value { margin-left: auto; font-size: 18px; font-weight: 700; color: var(--accent); }
+
+.master-controls { display: flex; align-items: center; gap: 8px; }
+.master-controls button {
+  height: var(--tap); min-width: 52px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-hi); color: var(--text);
+  font-size: 15px; font-weight: 650;
+}
+.master-controls .tap {
+  min-width: 84px;
+  border-color: var(--accent); background: var(--accent-dim); color: var(--accent);
+  letter-spacing: 1px;
+}
+.master-controls .tap:active { background: var(--accent); color: #10130f; }
+
+.master-range {
+  flex: 1 1 auto; min-width: 60px; height: var(--tap);
+  accent-color: var(--accent);
+  touch-action: none;   /* le geste regle le master, il ne fait pas defiler */
+}
+
+.master-tapped { margin-top: 6px; color: var(--muted); font-size: 12px; min-height: 1em; }
+
+@media (max-height: 460px) {
+  .master { padding: 7px; }
+  .master-controls button { min-width: 44px; font-size: 14px; }
+  .master-controls .tap { min-width: 68px; }
+}
+
+/* ---------------------------------------------------------------- mode demo */
+
+.demo-badge {
+  padding: 2px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-size: 10px; font-weight: 700; letter-spacing: 1px;
+  flex: 0 0 auto;
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+      <span id="status-dot" class="dot" data-state="offline"></span>
+      <span class="brand-name" id="title">Kontrolgma2</span>
+      <span class="brand-state" id="status-text">hors ligne</span>
+    <span class="demo-badge" title="Aucune console connectée">DÉMO</span>
+    </div>
+    <nav class="pages" id="pages" aria-label="Pages"></nav>
+    <button id="lock" class="lock is-locked" type="button" aria-pressed="true">
+      <span class="lock-icon">🔒</span><span class="lock-label">Verrouillé</span>
+    </button>
+  </header>
+
+  <main>
+    <section id="view-execs" class="view">
+      <div class="grid" id="exec-grid"></div>
+      <div class="grid grid-cmd" id="cmd-buttons"></div>
+    </section>
+
+    <section id="view-faders" class="view" hidden>
+      <div class="faders" id="fader-row"></div>
+    </section>
+
+    <section id="view-tempo" class="view" hidden>
+      <div class="masters" id="masters"></div>
+    </section>
+
+    <section id="view-cmd" class="view" hidden>
+      <form class="cmdline" id="cmdline-form" autocomplete="off">
+        <input type="text" id="cmdline" placeholder="Ligne de commande grandMA2…"
+               autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" />
+        <button type="submit" class="send">Envoyer</button>
+      </form>
+      <div class="gamepad-state" id="gamepad-state" hidden></div>
+      <div class="log" id="log" role="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Vues">
+    <button type="button" class="tab is-active" data-view="execs">Exécuteurs</button>
+    <button type="button" class="tab" data-view="faders">Faders</button>
+    <button type="button" class="tab" data-view="tempo">Tempo</button>
+    <button type="button" class="tab" data-view="cmd">Commande</button>
+  </nav>
+
+  <div id="gate" class="gate" hidden>
+    <form class="gate-card" id="gate-form">
+      <h1>Kontrolgma2</h1>
+      <p>Code d'accès requis.</p>
+      <input type="password" id="gate-code" inputmode="numeric" autocomplete="off" />
+      <button type="submit">Déverrouiller</button>
+      <p class="gate-error" id="gate-error" hidden>Code refusé.</p>
+    </form>
+  </div>
+<script>
+
+(function () {
+  'use strict';
+
+  var CONFIG = {
+  "surface": {
+    "title": "Kontrolgma2",
+    "columns": 4,
+    "pages": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "_execButtons": "mode : \"go\" (tap = Go+, appui long = Off), \"flash\" (momentane), \"toggle\" (bascule)",
+    "execButtons": [
+      {
+        "label": "Look 1",
+        "exec": "1.101",
+        "mode": "go"
+      },
+      {
+        "label": "Look 2",
+        "exec": "1.102",
+        "mode": "go"
+      },
+      {
+        "label": "Look 3",
+        "exec": "1.103",
+        "mode": "go"
+      },
+      {
+        "label": "Look 4",
+        "exec": "1.104",
+        "mode": "go"
+      },
+      {
+        "label": "Chase Bleu",
+        "exec": "1.105",
+        "mode": "toggle"
+      },
+      {
+        "label": "Chase Ambre",
+        "exec": "1.106",
+        "mode": "toggle"
+      },
+      {
+        "label": "Strobe",
+        "exec": "1.107",
+        "mode": "flash"
+      },
+      {
+        "label": "Blinders",
+        "exec": "1.108",
+        "mode": "flash"
+      }
+    ],
+    "execFaders": [
+      {
+        "label": "Wash",
+        "exec": "2.101"
+      },
+      {
+        "label": "Spots",
+        "exec": "2.102"
+      },
+      {
+        "label": "Contres",
+        "exec": "2.103"
+      },
+      {
+        "label": "Beams",
+        "exec": "2.104"
+      }
+    ],
+    "_masters": "Numeros a relever sur la console : Setup -> Show -> Special Masters. type \"bpm\" ajoute le TAP, ÷2 et ×2.",
+    "masters": [
+      {
+        "label": "Speed 1",
+        "master": "3.1",
+        "type": "bpm",
+        "min": 40,
+        "max": 240,
+        "value": 120
+      },
+      {
+        "label": "Speed 2",
+        "master": "3.2",
+        "type": "bpm",
+        "min": 40,
+        "max": 240,
+        "value": 120
+      },
+      {
+        "label": "Rate 1",
+        "master": "4.1",
+        "type": "level",
+        "min": 0,
+        "max": 100,
+        "value": 100
+      }
+    ],
+    "commands": [
+      {
+        "label": "Clear",
+        "command": "Clear"
+      },
+      {
+        "label": "Off tous",
+        "command": "Off Executor 1.101 Thru 1.108",
+        "confirm": true
+      }
+    ]
+  },
+  "gamepad": {
+    "enabled": true,
+    "deadzone": 0.06,
+    "_axisFaders": "axes 0/1 = stick gauche X/Y, 2/3 = stick droit. invert : stick vers le haut = niveau haut.",
+    "axisFaders": [
+      {
+        "axis": 1,
+        "invert": true,
+        "exec": "2.101",
+        "label": "Stick G"
+      },
+      {
+        "axis": 3,
+        "invert": true,
+        "exec": "2.102",
+        "label": "Stick D"
+      }
+    ],
+    "_buttons": "actions : go, off, goback, pause, toggle, flash (momentane, appui ET relachement), tap, pageUp, pageDown, cmd",
+    "buttons": [
+      {
+        "button": 0,
+        "action": "go",
+        "exec": "1.101",
+        "label": "A"
+      },
+      {
+        "button": 1,
+        "action": "toggle",
+        "exec": "1.105",
+        "label": "B"
+      },
+      {
+        "button": 6,
+        "action": "flash",
+        "exec": "1.107",
+        "label": "gachette G = strobe"
+      },
+      {
+        "button": 7,
+        "action": "flash",
+        "exec": "1.108",
+        "label": "gachette D = blinders"
+      },
+      {
+        "button": 9,
+        "action": "tap",
+        "master": "3.1",
+        "label": "Start = tap tempo"
+      },
+      {
+        "button": 4,
+        "action": "pageDown",
+        "label": "LB"
+      },
+      {
+        "button": 5,
+        "action": "pageUp",
+        "label": "RB"
+      }
+    ]
+  },
+  "commandTemplates": {
+    "go": "Go+ Executor {exec}",
+    "goBack": "Go- Executor {exec}",
+    "off": "Off Executor {exec}",
+    "pause": "Pause Executor {exec}",
+    "fader": "Executor {exec} At {value}",
+    "page": "Page {page}",
+    "flashOn": "Flash On Executor {exec}",
+    "flashOff": "Flash Off Executor {exec}",
+    "toggle": "Toggle Executor {exec}",
+    "master": "SpecialMaster {master} At {value}",
+    "learn": "Learn SpecialMaster {master}"
+  }
+};
+
+  var ACTIONS = {
+    go: 'go', goback: 'goBack', off: 'off', pause: 'pause',
+    flashon: 'flashOn', flashoff: 'flashOff', toggle: 'toggle'
+  };
+
+  function fill(template, values) {
+    return String(template).replace(/\{(\w+)\}/g, function (whole, key) {
+      return key in values ? String(values[key]) : '';
+    });
+  }
+
+  /** Traduit une intention de surface en ligne de commande grandMA2. */
+  function translate(msg) {
+    var t = CONFIG.commandTemplates;
+    switch (msg.t) {
+      case 'exec':
+        var key = ACTIONS[msg.action];
+        return key ? fill(t[key], { exec: msg.exec }) : null;
+      case 'fader':
+        return fill(t.fader, { exec: msg.exec, value: Math.round(msg.value) });
+      case 'page':
+        return fill(t.page, { page: msg.page });
+      case 'master':
+        return fill(t.master, { master: msg.master, value: Math.round(msg.value) });
+      case 'tap':
+        return fill(t.learn, { master: msg.master });
+      case 'cmd':
+        return String(msg.command || '').replace(/\s+/g, ' ').trim();
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Remplace WebSocket avant le chargement de app.js. Le code client ne sait
+   * pas qu'il parle a une simulation : il envoie ses intentions normalement.
+   */
+  function FakeSocket() {
+    var self = this;
+    this.readyState = 0;
+    this.onopen = null;
+    this.onmessage = null;
+    this.onclose = null;
+    this.onerror = null;
+
+    setTimeout(function () {
+      self.readyState = 1;
+      if (self.onopen) self.onopen({});
+      self._deliver({
+        t: 'welcome',
+        needCode: false,
+        telnet: 'online',
+        surface: CONFIG.surface,
+        gamepad: CONFIG.gamepad,
+        allowRawCommands: true
+      });
+      self._deliver({
+        t: 'log', dir: 'sys',
+        line: 'mode démo — aucune console connectée, rien ne part sur le réseau'
+      });
+      self._deliver({
+        t: 'log', dir: 'rx',
+        line: 'les lignes en ambre sont celles qui partiraient en Telnet'
+      });
+    }, 60);
+  }
+
+  FakeSocket.prototype._deliver = function (obj) {
+    if (this.onmessage) this.onmessage({ data: JSON.stringify(obj) });
+  };
+
+  FakeSocket.prototype.send = function (raw) {
+    var msg;
+    try { msg = JSON.parse(raw); } catch (e) { return; }
+    if (msg.t === 'hello') { this._deliver({ t: 'auth', ok: true }); return; }
+
+    var command = translate(msg);
+    if (!command) return;
+    this._deliver({ t: 'log', dir: 'tx', line: command });
+    // La console repondrait ; on simule un accuse pour les commandes libres.
+    if (msg.t === 'cmd') {
+      this._deliver({ t: 'log', dir: 'rx', line: 'commande acceptée (simulé)' });
+    }
+  };
+
+  FakeSocket.prototype.close = function () {
+    this.readyState = 3;
+    if (this.onclose) this.onclose({});
+  };
+
+  FakeSocket.OPEN = 1;
+  window.WebSocket = FakeSocket;
+})();
+</script>
+<script>
+'use strict';
+/**
+ * Kontrolgma2 - surface de controle grandMA2.
+ *
+ * La surface ne connait aucune syntaxe MA2 : elle envoie des intentions
+ * ({exec, action}, {fader, value}) au bridge, qui les traduit en commandes
+ * Telnet a partir des gabarits de config.json. Changer la syntaxe ne demande
+ * donc aucune modification ici.
+ */
+
+(function () {
+  const SEND_INTERVAL_MS = 40;   // debit client aligne sur celui du bridge
+  const HOLD_MS = 500;           // appui long sur un executeur = Off
+  const STORE_KEY = 'kontrolgma2';
+
+  const el = {
+    title: document.getElementById('title'),
+    dot: document.getElementById('status-dot'),
+    statusText: document.getElementById('status-text'),
+    pages: document.getElementById('pages'),
+    lock: document.getElementById('lock'),
+    execGrid: document.getElementById('exec-grid'),
+    cmdButtons: document.getElementById('cmd-buttons'),
+    faderRow: document.getElementById('fader-row'),
+    masters: document.getElementById('masters'),
+    cmdForm: document.getElementById('cmdline-form'),
+    cmdInput: document.getElementById('cmdline'),
+    log: document.getElementById('log'),
+    gamepadState: document.getElementById('gamepad-state'),
+    gate: document.getElementById('gate'),
+    gateForm: document.getElementById('gate-form'),
+    gateCode: document.getElementById('gate-code'),
+    gateError: document.getElementById('gate-error'),
+  };
+
+  /** Verrouillee au demarrage : on n'envoie rien sur un show par megarde. */
+  let locked = true;
+  let socket = null;
+  let retryDelay = 500;
+  let surface = {};
+  let gamepadCfg = {};
+  let currentPage = null;
+  const faders = new Map();   // exec -> {value, fill, handle, readout, node}
+  const lastSent = new Map(); // cle -> horodatage du dernier envoi
+  const tapHistory = new Map(); // master -> horodatages des derniers taps
+
+  const store = {
+    read() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (e) { return {}; }
+    },
+    write(patch) {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(Object.assign(this.read(), patch)));
+      } catch (e) { /* mode prive : on continue sans memoire */ }
+    },
+  };
+
+  // ------------------------------------------------------------ transport
+
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    socket = new WebSocket(proto + '//' + location.host);
+
+    socket.onopen = () => {
+      retryDelay = 500;
+      const code = store.read().code;
+      if (code) socket.send(JSON.stringify({ t: 'hello', code }));
+    };
+
+    socket.onmessage = (event) => {
+      let msg;
+      try { msg = JSON.parse(event.data); } catch (e) { return; }
+      handle(msg);
+    };
+
+    socket.onclose = () => {
+      setStatus('offline', 'bridge injoignable');
+      setTimeout(connect, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 8000);
+    };
+
+    socket.onerror = () => { /* onclose enchaine */ };
+  }
+
+  function send(msg) {
+    if (locked) { flashLock(); return false; }
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(msg));
+    return true;
+  }
+
+  function handle(msg) {
+    switch (msg.t) {
+      case 'welcome':
+        surface = msg.surface || {};
+        gamepadCfg = msg.gamepad || {};
+        if (surface.title) {
+          el.title.textContent = surface.title;
+          document.title = surface.title;
+        }
+        buildSurface();
+        setStatus(msg.telnet, telnetLabel(msg.telnet));
+        if (msg.needCode && !store.read().code) el.gate.hidden = false;
+        if (msg.allowRawCommands === false) {
+          el.cmdInput.disabled = true;
+          el.cmdInput.placeholder = 'Ligne de commande desactivee dans config.json';
+        }
+        startGamepadLoop();
+        break;
+
+      case 'auth':
+        if (msg.ok) {
+          el.gate.hidden = true;
+          el.gateError.hidden = true;
+        } else {
+          el.gate.hidden = false;
+          el.gateError.hidden = false;
+          store.write({ code: '' });
+        }
+        break;
+
+      case 'state':
+        setStatus(msg.telnet, telnetLabel(msg.telnet));
+        break;
+
+      case 'log':
+        appendLog(msg.dir, msg.line);
+        break;
+
+      default:
+        break;
+    }
+  }
+
+  function telnetLabel(state) {
+    if (state === 'online') return 'console connectée';
+    if (state === 'connecting') return 'connexion…';
+    return 'console hors ligne';
+  }
+
+  function setStatus(state, text) {
+    el.dot.dataset.state = state === 'online' ? 'online'
+      : state === 'connecting' ? 'connecting' : 'offline';
+    el.statusText.textContent = text;
+  }
+
+  function appendLog(dir, line) {
+    const row = document.createElement('div');
+    row.className = dir;
+    row.textContent = (dir === 'tx' ? '> ' : dir === 'rx' ? '< ' : '! ') + line;
+    el.log.appendChild(row);
+    while (el.log.childElementCount > 300) el.log.removeChild(el.log.firstChild);
+    el.log.scrollTop = el.log.scrollHeight;
+  }
+
+  // ------------------------------------------------------------ construction
+
+  function buildSurface() {
+    // Nombre de colonnes impose par la config, sinon celui des points de rupture CSS.
+    if (surface.columns) {
+      document.documentElement.style.setProperty('--cols', String(surface.columns));
+    }
+    buildPages(surface.pages || []);
+    buildExecButtons(surface.execButtons || []);
+    buildCommandButtons(surface.commands || []);
+    buildFaders(surface.execFaders || []);
+    buildMasters(surface.masters || []);
+  }
+
+  function buildPages(pages) {
+    el.pages.textContent = '';
+    for (const page of pages) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'P' + page;
+      btn.addEventListener('click', () => {
+        if (!send({ t: 'page', page: Number(page) })) return;
+        currentPage = page;
+        for (const other of el.pages.children) other.classList.remove('is-active');
+        btn.classList.add('is-active');
+      });
+      el.pages.appendChild(btn);
+    }
+  }
+
+  function buildExecButtons(items) {
+    el.execGrid.textContent = '';
+    for (const item of items) {
+      if (!item || !item.exec) continue;
+      el.execGrid.appendChild(execButton(item));
+    }
+  }
+
+  /**
+   * Trois modes de touche, choisis par exécuteur dans config.json :
+   *
+   *  - "go" (defaut) : tap = Go+, appui long = Off
+   *  - "flash"       : momentane, Flash On a l'appui, Flash Off au relachement
+   *  - "toggle"      : tap = Toggle, appui long = Off
+   *
+   * Le mode flash est celui du busking : la lumiere ne dure que le temps de
+   * l'appui. Il capture le pointeur, donc le Flash Off part meme si le doigt
+   * glisse hors de la touche - sinon un banc reste allume.
+   */
+  function execButton(item) {
+    const mode = item.mode === 'flash' ? 'flash' : item.mode === 'toggle' ? 'toggle' : 'go';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'exec';
+    btn.dataset.mode = mode;
+    btn.innerHTML = '<span class="label"></span><span class="ref"></span>';
+    btn.querySelector('.label').textContent = item.label || item.exec;
+    btn.querySelector('.ref').textContent =
+      (mode === 'flash' ? 'Flash ' : mode === 'toggle' ? 'Toggle ' : 'Exec ') + item.exec;
+
+    if (mode === 'flash') {
+      let held = false;
+
+      const press = (event) => {
+        event.preventDefault();
+        if (held) return;
+        held = true;
+        btn.classList.add('is-hit');
+        try { btn.setPointerCapture(event.pointerId); } catch (e) { /* souris */ }
+        if (send({ t: 'exec', action: 'flashon', exec: item.exec })) buzz(12);
+      };
+
+      const release = (event) => {
+        if (event) event.preventDefault();
+        if (!held) return;
+        held = false;
+        btn.classList.remove('is-hit');
+        send({ t: 'exec', action: 'flashoff', exec: item.exec });
+      };
+
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      // Filet de securite : onglet masque ou perte de focus en pleine tenue.
+      window.addEventListener('blur', () => release(null));
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) release(null);
+      });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      return btn;
+    }
+
+    // Modes go et toggle : appui long = Off.
+    let holdTimer = null;
+    let fired = false;
+
+    const start = (event) => {
+      event.preventDefault();
+      fired = false;
+      btn.classList.add('is-holding');
+      holdTimer = setTimeout(() => {
+        fired = true;
+        btn.classList.remove('is-holding');
+        if (send({ t: 'exec', action: 'off', exec: item.exec })) buzz(30);
+      }, HOLD_MS);
+    };
+
+    const end = (event) => {
+      event.preventDefault();
+      clearTimeout(holdTimer);
+      btn.classList.remove('is-holding');
+      if (fired) return;
+      const action = mode === 'toggle' ? 'toggle' : 'go';
+      if (send({ t: 'exec', action, exec: item.exec })) buzz(12);
+    };
+
+    const cancel = () => {
+      clearTimeout(holdTimer);
+      btn.classList.remove('is-holding');
+      fired = true;
+    };
+
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', end);
+    btn.addEventListener('pointerleave', cancel);
+    btn.addEventListener('pointercancel', cancel);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    return btn;
+  }
+
+  function buildCommandButtons(items) {
+    el.cmdButtons.textContent = '';
+    for (const item of items) {
+      if (!item || !item.command) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'exec';
+      btn.dataset.kind = 'cmd';
+      btn.textContent = item.label || item.command;
+      btn.addEventListener('click', () => {
+        if (item.confirm && !window.confirm(item.label + ' : confirmer ?')) return;
+        if (send({ t: 'cmd', command: item.command })) buzz(12);
+      });
+      el.cmdButtons.appendChild(btn);
+    }
+  }
+
+  function buildFaders(items) {
+    el.faderRow.textContent = '';
+    faders.clear();
+    for (const item of items) {
+      if (!item || !item.exec) continue;
+      el.faderRow.appendChild(faderStrip(item));
+    }
+  }
+
+  function faderStrip(item) {
+    const wrap = document.createElement('div');
+    wrap.className = 'fader';
+    wrap.innerHTML =
+      '<div class="fader-track">' +
+        '<div class="fader-fill"></div>' +
+        '<div class="fader-handle"></div>' +
+        '<div class="fader-value">0</div>' +
+      '</div>' +
+      '<div class="fader-label"></div>' +
+      '<div class="fader-ref"></div>';
+
+    wrap.querySelector('.fader-label').textContent = item.label || item.exec;
+    wrap.querySelector('.fader-ref').textContent = item.exec;
+
+    const track = wrap.querySelector('.fader-track');
+    const state = {
+      value: 0,
+      fill: wrap.querySelector('.fader-fill'),
+      handle: wrap.querySelector('.fader-handle'),
+      readout: wrap.querySelector('.fader-value'),
+      node: wrap,
+    };
+    faders.set(item.exec, state);
+
+    const valueFromEvent = (event) => {
+      const rect = track.getBoundingClientRect();
+      const ratio = (rect.bottom - event.clientY) / rect.height;
+      return Math.max(0, Math.min(100, Math.round(ratio * 100)));
+    };
+
+    // Le pointeur actif est identifie : en busking on attrape trois faders a
+    // la fois, et un doigt ne doit jamais piloter le fader d'un autre.
+    let activePointer = null;
+
+    track.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (activePointer !== null) return;
+      activePointer = event.pointerId;
+      try { track.setPointerCapture(event.pointerId); } catch (e) { /* souris */ }
+      pushFader(item.exec, valueFromEvent(event), true);
+    });
+    track.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== activePointer) return;
+      event.preventDefault();
+      pushFader(item.exec, valueFromEvent(event), false);
+    });
+    const stop = (event) => {
+      if (event.pointerId !== activePointer) return;
+      activePointer = null;
+      // Dernier envoi non filtre : la position finale doit toujours arriver.
+      pushFader(item.exec, valueFromEvent(event), true);
+    };
+    track.addEventListener('pointerup', stop);
+    track.addEventListener('pointercancel', stop);
+
+    return wrap;
+  }
+
+  /**
+   * Met a jour l'affichage immediatement et envoie au bridge au maximum
+   * toutes les SEND_INTERVAL_MS, sauf `force` (debut et fin de geste).
+   */
+  function pushFader(exec, value, force) {
+    const state = faders.get(exec);
+    if (!state) return;
+
+    state.value = value;
+    state.fill.style.height = value + '%';
+    state.handle.style.bottom = value + '%';
+    state.readout.textContent = value;
+
+    const now = performance.now();
+    const previous = lastSent.get(exec) || 0;
+    if (!force && now - previous < SEND_INTERVAL_MS) return;
+    lastSent.set(exec, now);
+    send({ t: 'fader', exec, value });
+  }
+
+  // ------------------------------------------------------------ masters et tempo
+
+  /**
+   * Masters speciaux : Speed Masters (en BPM) et Rate/Grand Masters (en %).
+   * En busking c'est le vrai poste de pilotage : la vitesse des chases se
+   * regle en direct, au tap, sur la musique.
+   */
+  function buildMasters(items) {
+    el.masters.textContent = '';
+    if (!items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'masters-empty';
+      empty.textContent =
+        'Aucun master déclaré. Ajouter "masters" dans config.json '
+        + '(numéros à relever sur la console, Setup → Show → Special Masters).';
+      el.masters.appendChild(empty);
+      return;
+    }
+    for (const item of items) {
+      if (!item || !item.master) continue;
+      el.masters.appendChild(masterRow(item));
+    }
+  }
+
+  function masterRow(item) {
+    const isBpm = item.type === 'bpm';
+    const min = Number.isFinite(item.min) ? item.min : (isBpm ? 40 : 0);
+    const max = Number.isFinite(item.max) ? item.max : (isBpm ? 240 : 100);
+    const step = Number.isFinite(item.step) ? item.step : 1;
+    let value = Number.isFinite(item.value) ? item.value : (isBpm ? 120 : 100);
+
+    const row = document.createElement('div');
+    row.className = 'master';
+    row.innerHTML =
+      '<div class="master-head">' +
+        '<span class="master-label"></span>' +
+        '<span class="master-ref"></span>' +
+        '<span class="master-value"></span>' +
+      '</div>' +
+      '<div class="master-controls">' +
+        (isBpm ? '<button type="button" class="tap">TAP</button>' : '') +
+        '<button type="button" class="step" data-delta="-1">−</button>' +
+        '<input type="range" class="master-range" />' +
+        '<button type="button" class="step" data-delta="1">+</button>' +
+        (isBpm ? '<button type="button" class="half">÷2</button>'
+               + '<button type="button" class="double">×2</button>' : '') +
+      '</div>' +
+      (isBpm ? '<div class="master-tapped"></div>' : '');
+
+    row.querySelector('.master-label').textContent = item.label || item.master;
+    row.querySelector('.master-ref').textContent = 'SpecialMaster ' + item.master;
+
+    const readout = row.querySelector('.master-value');
+    const range = row.querySelector('.master-range');
+    const tapped = row.querySelector('.master-tapped');
+    range.min = String(min);
+    range.max = String(max);
+    range.step = String(step);
+
+    const unit = isBpm ? ' BPM' : ' %';
+    const render = () => { readout.textContent = value + unit; range.value = String(value); };
+
+    const apply = (next, force) => {
+      value = Math.max(min, Math.min(max, Math.round(next)));
+      render();
+      pushMaster(item.master, value, min, max, force);
+    };
+
+    range.addEventListener('input', () => apply(Number(range.value), false));
+    range.addEventListener('change', () => apply(Number(range.value), true));
+    for (const btn of row.querySelectorAll('.step')) {
+      btn.addEventListener('click', () => apply(value + Number(btn.dataset.delta) * step, true));
+    }
+    const half = row.querySelector('.half');
+    if (half) half.addEventListener('click', () => apply(value / 2, true));
+    const double = row.querySelector('.double');
+    if (double) double.addEventListener('click', () => apply(value * 2, true));
+
+    const tap = row.querySelector('.tap');
+    if (tap) {
+      tap.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        onTap(item.master, tapped);
+      });
+      tap.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    render();
+    return row;
+  }
+
+  /**
+   * Le tap part immediatement vers la console (`Learn SpecialMaster`), qui
+   * mesure elle-meme l'ecart entre deux taps. On calcule en parallele le BPM
+   * localement, uniquement pour l'afficher : sans retour d'etat de la console,
+   * c'est le seul repere visuel du busker.
+   */
+  function onTap(master, readout) {
+    if (!send({ t: 'tap', master })) return;
+    buzz(18);
+
+    const now = performance.now();
+    const history = tapHistory.get(master) || [];
+    // Plus de 2 s entre deux taps : nouvelle mesure.
+    const taps = (history.length && now - history[history.length - 1] > 2000) ? [now]
+      : history.concat(now).slice(-5);
+    tapHistory.set(master, taps);
+
+    if (taps.length < 2) {
+      if (readout) readout.textContent = 'tap…';
+      return;
+    }
+    const span = taps[taps.length - 1] - taps[0];
+    const bpm = Math.round(60000 / (span / (taps.length - 1)));
+    if (readout) readout.textContent = 'mesuré ici : ' + bpm + ' BPM (' + taps.length + ' taps)';
+  }
+
+  function pushMaster(master, value, min, max, force) {
+    const key = 'master:' + master;
+    const now = performance.now();
+    if (!force && now - (lastSent.get(key) || 0) < SEND_INTERVAL_MS) return;
+    lastSent.set(key, now);
+    send({ t: 'master', master, value, min, max });
+  }
+
+  // ------------------------------------------------------------ verrou et vues
+
+  function setLocked(next) {
+    locked = next;
+    el.lock.classList.toggle('is-locked', locked);
+    el.lock.setAttribute('aria-pressed', String(locked));
+    el.lock.querySelector('.lock-icon').textContent = locked ? '🔒' : '🔓';
+    el.lock.querySelector('.lock-label').textContent = locked ? 'Verrouillé' : 'Actif';
+  }
+
+  function flashLock() {
+    el.lock.animate(
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' },
+       { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }],
+      { duration: 180 }
+    );
+    buzz([20, 40, 20]);
+  }
+
+  function buzz(pattern) {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  }
+
+  el.lock.addEventListener('click', () => setLocked(!locked));
+
+  for (const tab of document.querySelectorAll('.tab')) {
+    tab.addEventListener('click', () => showView(tab.dataset.view));
+  }
+
+  function showView(name) {
+    for (const tab of document.querySelectorAll('.tab')) {
+      tab.classList.toggle('is-active', tab.dataset.view === name);
+    }
+    for (const view of document.querySelectorAll('.view')) {
+      view.hidden = view.id !== 'view-' + name;
+    }
+    store.write({ view: name });
+  }
+
+  el.cmdForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const command = el.cmdInput.value.trim();
+    if (!command) return;
+    if (send({ t: 'cmd', command })) el.cmdInput.value = '';
+  });
+
+  el.gateForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const code = el.gateCode.value.trim();
+    store.write({ code });
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ t: 'hello', code }));
+    }
+  });
+
+  // ------------------------------------------------------------ manettes
+
+  /**
+   * Sticks Hall effect et boutons physiques (AYN Thor, manette Bluetooth).
+   * Sondage a la frequence d'affichage : l'API Gamepad ne pousse pas d'evenements.
+   */
+  function startGamepadLoop() {
+    if (!gamepadCfg.enabled || !navigator.getGamepads) return;
+
+    const deadzone = typeof gamepadCfg.deadzone === 'number' ? gamepadCfg.deadzone : 0.06;
+    const axisFaders = gamepadCfg.axisFaders || [];
+    const buttonMap = gamepadCfg.buttons || [];
+    const wasPressed = new Map();
+
+    for (const map of axisFaders) {
+      const strip = faders.get(map.exec);
+      if (strip) strip.node.classList.add('is-gamepad');
+    }
+
+    window.addEventListener('gamepadconnected', (event) => {
+      el.gamepadState.hidden = false;
+      el.gamepadState.textContent = 'Manette : ' + event.gamepad.id;
+    });
+    window.addEventListener('gamepaddisconnected', () => {
+      el.gamepadState.textContent = 'Manette déconnectée';
+    });
+
+    function poll() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const pad = Array.prototype.find.call(pads, (p) => p && p.connected);
+
+      if (pad) {
+        for (const map of axisFaders) {
+          const raw = pad.axes[map.axis];
+          if (typeof raw !== 'number') continue;
+          const signed = map.invert ? -raw : raw;
+          if (Math.abs(signed) < deadzone && !faders.has(map.exec)) continue;
+          // Course -1..1 ramenee sur 0..100 %.
+          pushFader(map.exec, Math.round(((signed + 1) / 2) * 100), false);
+        }
+
+        for (let i = 0; i < buttonMap.length; i++) {
+          const map = buttonMap[i];
+          const button = pad.buttons[map.button];
+          const pressed = !!(button && (button.pressed || button.value > 0.5));
+          if (pressed === wasPressed.get(i)) continue;
+          wasPressed.set(i, pressed);
+          if (map.action === 'flash') {
+            // Gachette tenue = banc tenu : les deux fronts comptent.
+            if (map.exec) {
+              send({ t: 'exec', action: pressed ? 'flashon' : 'flashoff', exec: map.exec });
+            }
+            if (pressed) buzz(12);
+            continue;
+          }
+          if (pressed) triggerGamepadAction(map);
+        }
+      }
+      requestAnimationFrame(poll);
+    }
+    requestAnimationFrame(poll);
+  }
+
+  function triggerGamepadAction(map) {
+    const pages = surface.pages || [];
+    switch (map.action) {
+      case 'go':
+      case 'off':
+      case 'goback':
+      case 'pause':
+        if (map.exec) send({ t: 'exec', action: map.action, exec: map.exec });
+        break;
+      case 'pageUp':
+      case 'pageDown': {
+        if (!pages.length) break;
+        const index = Math.max(0, pages.indexOf(currentPage === null ? pages[0] : currentPage));
+        const next = map.action === 'pageUp'
+          ? Math.min(pages.length - 1, index + 1)
+          : Math.max(0, index - 1);
+        const page = pages[next];
+        if (send({ t: 'page', page: Number(page) })) {
+          currentPage = page;
+          for (const btn of el.pages.children) {
+            btn.classList.toggle('is-active', btn.textContent === 'P' + page);
+          }
+        }
+        break;
+      }
+      case 'tap':
+        if (map.master) onTap(map.master, null);
+        return; // onTap gere deja le retour haptique
+      case 'cmd':
+        if (map.command) send({ t: 'cmd', command: map.command });
+        break;
+      default:
+        break;
+    }
+    buzz(12);
+  }
+
+  // ------------------------------------------------------------ demarrage
+
+  setLocked(true);
+  showView(store.read().view || 'execs');
+  connect();
+})();
+</script>
+</body>
+</html>

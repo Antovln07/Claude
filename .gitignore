@@ -42,3 +42,6 @@ temp/
 
 # Configuration locale : contient le mot de passe Telnet de la console
 config.json
+
+# Sortie du fragment de demo
+dist/
