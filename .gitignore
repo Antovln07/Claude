@@ -1,0 +1,41 @@
+# Système
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+Desktop.ini
+
+# Éditeurs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Dépendances et build
+node_modules/
+dist/
+build/
+.cache/
+*.tsbuildinfo
+
+# Environnement et secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs et temporaires
+*.log
+npm-debug.log*
+yarn-error.log*
+tmp/
+temp/
+
+# Fichiers Office temporaires
+~$*.docx
+~$*.xlsx
+~$*.pptx
