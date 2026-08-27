@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Échantillons">
+<meta name="theme-color" content="#F2F2F7">
+<title>Échantillons — WEPA</title>
+<style>
+  :root {
+    --accent: #01457B;
+    --accent-clair: #E3EEF7;
+    --fond: #F2F2F7;
+    --carte: #FFFFFF;
+    --texte: #1C1C1E;
+    --texte-2: #6E6E73;
+    --separateur: rgba(60, 60, 67, 0.12);
+    --vert: #34A853;
+    --vert-fond: #E6F4EA;
+    --orange: #E8710A;
+    --orange-fond: #FDEEDC;
+    --rouge: #D93025;
+    --rouge-fond: #FCE8E6;
+    --rayon: 16px;
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sat: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--fond);
+    color: var(--texte);
+    font-size: 16px;
+    line-height: 1.35;
+  }
+  .app {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: calc(var(--sat) + 12px) 16px calc(var(--sab) + 110px);
+  }
+
+  /* ---------- En-tête grand titre ---------- */
+  .entete {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 10px 2px 4px;
+  }
+  .entete h1 {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .entete .marque {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-top: 2px;
+  }
+  .btn-rond {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: var(--carte);
+    color: var(--accent);
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    flex-shrink: 0;
+  }
+
+  /* ---------- Recherche ---------- */
+  .recherche {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(118, 118, 128, 0.12);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin: 12px 0;
+  }
+  .recherche svg { flex-shrink: 0; opacity: 0.45; }
+  .recherche input {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 16px;
+    width: 100%;
+    outline: none;
+    color: var(--texte);
+  }
+
+  /* ---------- KPI ---------- */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .kpi {
+    background: var(--carte);
+    border-radius: var(--rayon);
+    padding: 12px 8px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    cursor: pointer;
+  }
+  .kpi .valeur { font-size: 22px; font-weight: 800; color: var(--accent); }
+  .kpi .libelle { font-size: 11px; color: var(--texte-2); margin-top: 2px; }
+  .kpi.alerte .valeur { color: var(--rouge); }
+  .kpi.succes .valeur { color: var(--vert); }
+
+  /* ---------- Filtres en pastilles ---------- */
+  .filtres {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 2px 12px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .filtres::-webkit-scrollbar { display: none; }
+  .puce {
+    flex-shrink: 0;
+    border: none;
+    background: var(--carte);
+    color: var(--texte);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .puce.active { background: var(--accent); color: #fff; }
+  .puce.relance-p.active { background: var(--rouge); }
+
+  /* ---------- Cartes demandes ---------- */
+  .liste { display: flex; flex-direction: column; gap: 10px; }
+  .carte {
+    background: var(--carte);
+    border-radius: var(--rayon);
+    padding: 14px 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: transform 0.08s ease;
+  }
+  .carte:active { transform: scale(0.98); }
+  .carte-corps { flex: 1; min-width: 0; }
+  .carte-l1 {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .carte .client {
+    font-size: 17px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .carte .date { font-size: 13px; color: var(--texte-2); flex-shrink: 0; }
+  .carte .infos {
+    font-size: 14px;
+    color: var(--texte-2);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .carte .badges { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .chevron { color: #C7C7CC; font-size: 20px; flex-shrink: 0; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .b-demande     { background: rgba(118,118,128,0.12); color: var(--texte-2); }
+  .b-preparation { background: var(--accent-clair); color: var(--accent); }
+  .b-expedie     { background: var(--orange-fond); color: var(--orange); }
+  .b-livre       { background: var(--vert-fond); color: var(--vert); }
+  .b-cloture     { background: rgba(118,118,128,0.12); color: var(--texte-2); }
+  .b-converti    { background: var(--vert-fond); color: var(--vert); }
+  .b-refuse      { background: var(--rouge-fond); color: var(--rouge); }
+  .b-relance     { background: var(--rouge); color: #fff; }
+
+  .vide {
+    text-align: center;
+    color: var(--texte-2);
+    padding: 60px 20px;
+    font-size: 15px;
+  }
+  .vide .emoji { font-size: 44px; margin-bottom: 12px; }
+
+  /* ---------- Bouton flottant ---------- */
+  .fab {
+    position: fixed;
+    right: max(20px, calc((100vw - 560px) / 2 + 20px));
+    bottom: calc(var(--sab) + 24px);
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 30px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(1, 69, 123, 0.35);
+    z-index: 50;
+  }
+  .fab:active { transform: scale(0.94); }
+
+  /* ---------- Bottom sheets ---------- */
+  .voile {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  .voile.ouvert { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    margin: 0 auto;
+    max-width: 560px;
+    max-height: 92dvh;
+    background: var(--fond);
+    border-radius: 20px 20px 0 0;
+    z-index: 101;
+    transform: translateY(105%);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+    display: flex;
+    flex-direction: column;
+  }
+  .sheet.ouvert { transform: translateY(0); }
+  .poignee {
+    width: 40px; height: 5px;
+    background: #C7C7CC;
+    border-radius: 3px;
+    margin: 8px auto 0;
+    flex-shrink: 0;
+  }
+  .sheet-titre {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px 12px;
+    flex-shrink: 0;
+  }
+  .sheet-titre h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+  .sheet-fermer {
+    border: none;
+    background: rgba(118,118,128,0.12);
+    color: var(--texte-2);
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sheet-corps {
+    overflow-y: auto;
+    padding: 0 16px calc(var(--sab) + 24px);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ---------- Groupes style iOS ---------- */
+  .groupe-libelle {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--texte-2);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin: 18px 16px 8px;
+  }
+  .groupe {
+    background: var(--carte);
+    border-radius: var(--rayon);
+    overflow: hidden;
+  }
+  .rang {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    min-height: 48px;
+  }
+  .rang + .rang { border-top: 1px solid var(--separateur); }
+  .rang .cle { font-size: 15px; color: var(--texte-2); flex-shrink: 0; }
+  .rang .val { font-size: 16px; text-align: right; word-break: break-word; }
+  .rang input, .rang select, .rang textarea {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 16px;
+    color: var(--texte);
+    text-align: right;
+    width: 100%;
+    outline: none;
+  }
+  .rang textarea { text-align: left; resize: none; min-height: 60px; padding-top: 2px; }
+  .rang.colonne { flex-direction: column; align-items: stretch; }
+  .rang.colonne .cle { margin-bottom: 4px; }
+  .rang select { appearance: none; -webkit-appearance: none; direction: rtl; }
+  .rang select option { direction: ltr; }
+
+  /* ---------- Produits dans le formulaire ---------- */
+  .prod-ligne {
+    background: var(--carte);
+    border-radius: var(--rayon);
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    position: relative;
+  }
+  .prod-ligne .l1 { display: flex; gap: 8px; margin-bottom: 8px; }
+  .prod-ligne input, .prod-ligne select {
+    border: none;
+    background: rgba(118,118,128,0.08);
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-family: inherit;
+    font-size: 15px;
+    outline: none;
+    width: 100%;
+    color: var(--texte);
+  }
+  .prod-ligne .p-ref { width: 46%; }
+  .prod-ligne .p-qte { width: 26%; text-align: center; }
+  .prod-ligne .l2 { display: flex; gap: 8px; }
+  .prod-retirer {
+    position: absolute;
+    top: -6px; right: -6px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    border: none;
+    background: var(--rouge);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  }
+
+  /* ---------- Boutons ---------- */
+  .btn {
+    display: block;
+    width: 100%;
+    border: none;
+    border-radius: var(--rayon);
+    padding: 15px;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+  .btn:active { opacity: 0.75; }
+  .btn-plein { background: var(--accent); color: #fff; }
+  .btn-teinte { background: var(--accent-clair); color: var(--accent); }
+  .btn-vert { background: var(--vert); color: #fff; }
+  .btn-rouge-t { background: var(--carte); color: var(--rouge); }
+  .btn + .btn { margin-top: 10px; }
+  .btn-ajout-prod {
+    background: transparent;
+    color: var(--accent);
+    font-size: 15px;
+    padding: 10px;
+  }
+
+  /* ---------- Liste produits (fiche détail) ---------- */
+  .prod-detail { display: flex; justify-content: space-between; gap: 10px; padding: 12px 16px; }
+  .prod-detail + .prod-detail { border-top: 1px solid var(--separateur); }
+  .prod-detail .nom { font-size: 15px; font-weight: 600; }
+  .prod-detail .sous { font-size: 13px; color: var(--texte-2); margin-top: 1px; }
+  .prod-detail .qte { font-size: 15px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+
+  /* ---------- Menu (actions) ---------- */
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 15px 16px;
+    border: none;
+    background: var(--carte);
+    font-family: inherit;
+    font-size: 17px;
+    color: var(--texte);
+    cursor: pointer;
+    text-align: left;
+  }
+  .menu-item + .menu-item { border-top: 1px solid var(--separateur); }
+  .menu-item .ico { font-size: 20px; width: 26px; text-align: center; }
+
+  @media (min-width: 561px) {
+    body { padding-top: 8px; }
+    .sheet { border-radius: 20px 20px 0 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="entete">
+    <div>
+      <div class="marque">WEPA Professional France</div>
+      <h1>Échantillons</h1>
+    </div>
+    <button class="btn-rond" onclick="ouvrirSheet('sheetMenu')" title="Menu" aria-label="Menu">⋯</button>
+  </div>
+
+  <div class="recherche">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+    </svg>
+    <input type="search" id="recherche" placeholder="Client, commercial, référence…" oninput="rendre()">
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="filtres" id="filtres"></div>
+
+  <div class="liste" id="liste"></div>
+</div>
+
+<button class="fab" onclick="ouvrirFormulaire()" title="Nouvelle demande" aria-label="Nouvelle demande">+</button>
+
+<div class="voile" id="voile" onclick="fermerSheets()"></div>
+
+<!-- ---------- Sheet : fiche détail ---------- -->
+<div class="sheet" id="sheetDetail">
+  <div class="poignee"></div>
+  <div class="sheet-titre">
+    <h2 id="detailTitre">Détail</h2>
+    <button class="sheet-fermer" onclick="fermerSheets()" aria-label="Fermer">✕</button>
+  </div>
+  <div class="sheet-corps" id="detailCorps"></div>
+</div>
+
+<!-- ---------- Sheet : formulaire ---------- -->
+<div class="sheet" id="sheetForm">
+  <div class="poignee"></div>
+  <div class="sheet-titre">
+    <h2 id="formTitre">Nouvelle demande</h2>
+    <button class="sheet-fermer" onclick="fermerSheets()" aria-label="Fermer">✕</button>
+  </div>
+  <div class="sheet-corps">
+    <form id="formulaire" onsubmit="enregistrer(event)">
+      <input type="hidden" id="editId">
+
+      <div class="groupe-libelle">Client</div>
+      <div class="groupe">
+        <div class="rang"><span class="cle">Client *</span><input type="text" id="fClient" required placeholder="Raison sociale"></div>
+        <div class="rang"><span class="cle">Contact</span><input type="text" id="fContact" placeholder="Nom / tél / email"></div>
+        <div class="rang"><span class="cle">Adresse</span><input type="text" id="fAdresse" placeholder="Adresse de livraison"></div>
+      </div>
+
+      <div class="groupe-libelle">Demande</div>
+      <div class="groupe">
+        <div class="rang"><span class="cle">Date *</span><input type="date" id="fDateDemande" required></div>
+        <div class="rang"><span class="cle">Commercial *</span><input type="text" id="fCommercial" list="listeCommerciaux" required placeholder="Prénom Nom"></div>
+        <div class="rang"><span class="cle">Statut</span>
+          <select id="fStatut">
+            <option value="demande">Demandé</option>
+            <option value="preparation">En préparation</option>
+            <option value="expedie">Expédié</option>
+            <option value="livre">Livré</option>
+            <option value="cloture">Clôturé</option>
+          </select>
+        </div>
+        <div class="rang"><span class="cle">Résultat</span>
+          <select id="fResultat">
+            <option value="en_attente">En attente</option>
+            <option value="converti">Converti en commande</option>
+            <option value="refuse">Sans suite</option>
+          </select>
+        </div>
+      </div>
+      <datalist id="listeCommerciaux"></datalist>
+
+      <div class="groupe-libelle">Expédition</div>
+      <div class="groupe">
+        <div class="rang"><span class="cle">Envoyé le</span><input type="date" id="fDateExpedition"></div>
+        <div class="rang"><span class="cle">Transporteur</span><input type="text" id="fTransporteur" placeholder="Ex. GLS — 123456789"></div>
+      </div>
+
+      <div class="groupe-libelle">Échantillons</div>
+      <div id="lignesProduits"></div>
+      <button type="button" class="btn btn-ajout-prod" onclick="ajouterLigneProduit()">＋ Ajouter un produit</button>
+
+      <div class="groupe-libelle">Notes</div>
+      <div class="groupe">
+        <div class="rang colonne"><span class="cle">Commentaires</span><textarea id="fCommentaires" placeholder="Contexte, retour client…"></textarea></div>
+      </div>
+
+      <div style="margin-top: 20px;">
+        <button type="submit" class="btn btn-plein">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ---------- Sheet : menu ---------- -->
+<div class="sheet" id="sheetMenu">
+  <div class="poignee"></div>
+  <div class="sheet-titre">
+    <h2>Options</h2>
+    <button class="sheet-fermer" onclick="fermerSheets()" aria-label="Fermer">✕</button>
+  </div>
+  <div class="sheet-corps">
+    <div class="groupe" style="margin-top: 6px;">
+      <button class="menu-item" onclick="exporterCSV()"><span class="ico">📊</span> Exporter en CSV (Excel)</button>
+      <button class="menu-item" onclick="exporterJSON()"><span class="ico">💾</span> Sauvegarder les données</button>
+      <button class="menu-item" onclick="document.getElementById('importFichier').click()"><span class="ico">📂</span> Restaurer une sauvegarde</button>
+    </div>
+    <p style="font-size: 13px; color: var(--texte-2); margin: 16px 16px 6px;">
+      Les données sont stockées sur cet appareil. Depuis Safari, utilisez « Ajouter à l'écran d'accueil »
+      pour installer l'app comme sur l'iPhone.
+    </p>
+    <input type="file" id="importFichier" accept=".json" style="display:none" onchange="importerJSON(event)">
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const CLE_STOCKAGE = 'wpf_echantillons_v1';
+const JOURS_AVANT_RELANCE = 14;
+const MARQUES = ['Evadis', 'TIFON', 'SANITIZER', 'JET', 'Autre'];
+
+const LIBELLES_STATUT = {
+  demande: 'Demandé',
+  preparation: 'En préparation',
+  expedie: 'Expédié',
+  livre: 'Livré',
+  cloture: 'Clôturé'
+};
+const LIBELLES_RESULTAT = {
+  en_attente: 'En attente',
+  converti: 'Converti',
+  refuse: 'Sans suite'
+};
+const STATUT_SUIVANT = {
+  demande: 'preparation',
+  preparation: 'expedie',
+  expedie: 'livre',
+  livre: 'cloture'
+};
+const FILTRES = [
+  { id: 'encours',    libelle: 'En cours' },
+  { id: 'tous',       libelle: 'Tous' },
+  { id: 'relance',    libelle: '🔔 À relancer', classe: 'relance-p' },
+  { id: 'demande',    libelle: 'Demandé' },
+  { id: 'preparation',libelle: 'En préparation' },
+  { id: 'expedie',    libelle: 'Expédié' },
+  { id: 'livre',      libelle: 'Livré' },
+  { id: 'converti',   libelle: '✓ Convertis' },
+  { id: 'cloture',    libelle: 'Clôturé' }
+];
+
+let demandes = charger();
+let filtreActif = 'encours';
+
+function charger() {
+  try { return JSON.parse(localStorage.getItem(CLE_STOCKAGE)) || []; }
+  catch (e) { return []; }
+}
+function sauvegarder() {
+  localStorage.setItem(CLE_STOCKAGE, JSON.stringify(demandes));
+}
+function genererId() {
+  return 'ech_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+}
+function formaterDate(iso) {
+  if (!iso) return '—';
+  const [a, m, j] = iso.split('-');
+  return j + '/' + m + '/' + a;
+}
+function aujourdHuiISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+/* Une demande est "à relancer" si elle est expédiée/livrée depuis plus de
+   JOURS_AVANT_RELANCE jours et que le client n'a pas encore donné de retour. */
+function estARelancer(d) {
+  if (d.resultat !== 'en_attente') return false;
+  if (d.statut !== 'expedie' && d.statut !== 'livre') return false;
+  if (!d.dateExpedition) return false;
+  return (new Date(aujourdHuiISO()) - new Date(d.dateExpedition)) / 86400000 > JOURS_AVANT_RELANCE;
+}
+function echapper(txt) {
+  const div = document.createElement('div');
+  div.textContent = txt == null ? '' : String(txt);
+  return div.innerHTML;
+}
+
+/* ---------- Rendu ---------- */
+
+function rendre() {
+  rendreKPIs();
+  rendreFiltres();
+  rendreListe();
+  rendreListeCommerciaux();
+}
+
+function rendreKPIs() {
+  const enCours = demandes.filter(d => d.statut !== 'cloture').length;
+  const aRelancer = demandes.filter(estARelancer).length;
+  const convertis = demandes.filter(d => d.resultat === 'converti').length;
+  const decides = demandes.filter(d => d.resultat !== 'en_attente').length;
+  const taux = decides ? Math.round(convertis / decides * 100) : null;
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi" onclick="choisirFiltre('encours')">
+      <div class="valeur">${enCours}</div><div class="libelle">En cours</div>
+    </div>
+    <div class="kpi ${aRelancer ? 'alerte' : ''}" onclick="choisirFiltre('relance')">
+      <div class="valeur">${aRelancer}</div><div class="libelle">À relancer</div>
+    </div>
+    <div class="kpi succes" onclick="choisirFiltre('converti')">
+      <div class="valeur">${convertis}</div><div class="libelle">Convertis</div>
+    </div>
+    <div class="kpi succes">
+      <div class="valeur">${taux === null ? '—' : taux + '%'}</div><div class="libelle">Conversion</div>
+    </div>`;
+}
+
+function rendreFiltres() {
+  document.getElementById('filtres').innerHTML = FILTRES.map(f =>
+    `<button class="puce ${f.classe || ''} ${filtreActif === f.id ? 'active' : ''}"
+             onclick="choisirFiltre('${f.id}')">${f.libelle}</button>`).join('');
+}
+
+function choisirFiltre(id) {
+  filtreActif = id;
+  rendre();
+}
+
+function correspondFiltre(d) {
+  switch (filtreActif) {
+    case 'tous': return true;
+    case 'encours': return d.statut !== 'cloture';
+    case 'relance': return estARelancer(d);
+    case 'converti': return d.resultat === 'converti';
+    default: return d.statut === filtreActif;
+  }
+}
+
+function demandesFiltrees() {
+  const q = document.getElementById('recherche').value.trim().toLowerCase();
+  return demandes
+    .filter(d => {
+      if (!correspondFiltre(d)) return false;
+      if (q) {
+        const texte = [
+          d.client, d.contact, d.commercial, d.commentaires, d.transporteur,
+          ...(d.produits || []).flatMap(p => [p.reference, p.designation, p.marque])
+        ].join(' ').toLowerCase();
+        if (!texte.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      // Les demandes à relancer remontent en tête, puis tri par date décroissante
+      const ra = estARelancer(a) ? 1 : 0, rb = estARelancer(b) ? 1 : 0;
+      if (ra !== rb) return rb - ra;
+      return (b.dateDemande || '').localeCompare(a.dateDemande || '');
+    });
+}
+
+function rendreListe() {
+  const liste = document.getElementById('liste');
+  const items = demandesFiltrees();
+
+  if (items.length === 0) {
+    liste.innerHTML = `<div class="vide">
+      <div class="emoji">📦</div>
+      ${demandes.length === 0
+        ? 'Aucune demande d\'échantillons.<br>Touchez « + » pour créer la première.'
+        : 'Rien ne correspond à ce filtre.'}
+    </div>`;
+    return;
+  }
+
+  liste.innerHTML = items.map(d => {
+    const produits = d.produits || [];
+    const nbProd = produits.reduce((s, p) => s + (parseInt(p.quantite, 10) || 1), 0);
+    const resumeProd = produits.length === 0 ? 'Aucun produit'
+      : produits.length === 1
+        ? `${produits[0].reference || produits[0].designation}`
+        : `${produits.length} produits · ${nbProd} éch.`;
+    const relance = estARelancer(d) ? '<span class="badge b-relance">À relancer</span>' : '';
+    const resultat = d.resultat !== 'en_attente'
+      ? `<span class="badge b-${d.resultat}">${LIBELLES_RESULTAT[d.resultat]}</span>` : '';
+
+    return `<div class="carte" onclick="ouvrirDetail('${d.id}')">
+      <div class="carte-corps">
+        <div class="carte-l1">
+          <span class="client">${echapper(d.client)}</span>
+          <span class="date">${formaterDate(d.dateDemande)}</span>
+        </div>
+        <div class="infos">${echapper(d.commercial)} · ${echapper(resumeProd)}</div>
+        <div class="badges">
+          <span class="badge b-${d.statut}">${LIBELLES_STATUT[d.statut]}</span>
+          ${relance}${resultat}
+        </div>
+      </div>
+      <span class="chevron">›</span>
+    </div>`;
+  }).join('');
+}
+
+function rendreListeCommerciaux() {
+  const noms = [...new Set(demandes.map(d => d.commercial).filter(Boolean))].sort();
+  document.getElementById('listeCommerciaux').innerHTML =
+    noms.map(n => `<option value="${echapper(n)}">`).join('');
+}
+
+/* ---------- Sheets ---------- */
+
+function ouvrirSheet(id) {
+  fermerSheets(true);
+  document.getElementById('voile').classList.add('ouvert');
+  document.getElementById(id).classList.add('ouvert');
+  document.body.style.overflow = 'hidden';
+}
+
+function fermerSheets(silencieux) {
+  document.getElementById('voile').classList.remove('ouvert');
+  ['sheetDetail', 'sheetForm', 'sheetMenu'].forEach(id =>
+    document.getElementById(id).classList.remove('ouvert'));
+  if (!silencieux) document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerSheets(); });
+
+/* ---------- Fiche détail ---------- */
+
+function ouvrirDetail(id) {
+  const d = demandes.find(x => x.id === id);
+  if (!d) return;
+
+  document.getElementById('detailTitre').textContent = d.client;
+
+  const produits = (d.produits || []).map(p => `
+    <div class="prod-detail">
+      <div>
+        <div class="nom">${echapper(p.reference || '—')}</div>
+        <div class="sous">${echapper(p.designation || '')}${p.marque ? ' · ' + echapper(p.marque) : ''}</div>
+      </div>
+      <div class="qte">× ${echapper(p.quantite || 1)}</div>
+    </div>`).join('');
+
+  const suivant = STATUT_SUIVANT[d.statut];
+  const btnAvancer = suivant
+    ? `<button class="btn btn-vert" onclick="avancerStatut('${d.id}')">Passer à « ${LIBELLES_STATUT[suivant]} »</button>`
+    : '';
+
+  const rang = (cle, val) => val
+    ? `<div class="rang"><span class="cle">${cle}</span><span class="val">${val}</span></div>` : '';
+
+  document.getElementById('detailCorps').innerHTML = `
+    <div class="groupe" style="margin-top: 4px;">
+      <div class="rang"><span class="cle">Statut</span>
+        <span class="val"><span class="badge b-${d.statut}">${LIBELLES_STATUT[d.statut]}</span>
+        ${estARelancer(d) ? ' <span class="badge b-relance">À relancer</span>' : ''}</span></div>
+      <div class="rang"><span class="cle">Résultat</span>
+        <span class="val"><span class="badge b-${d.resultat}">${LIBELLES_RESULTAT[d.resultat]}</span></span></div>
+      ${rang('Demandé le', formaterDate(d.dateDemande))}
+      ${rang('Commercial', echapper(d.commercial))}
+    </div>
+
+    ${(d.contact || d.adresse) ? `
+    <div class="groupe-libelle">Contact</div>
+    <div class="groupe">
+      ${rang('Contact', echapper(d.contact))}
+      ${rang('Adresse', echapper(d.adresse))}
+    </div>` : ''}
+
+    ${produits ? `
+    <div class="groupe-libelle">Échantillons</div>
+    <div class="groupe">${produits}</div>` : ''}
+
+    ${(d.dateExpedition || d.transporteur) ? `
+    <div class="groupe-libelle">Expédition</div>
+    <div class="groupe">
+      ${rang('Envoyé le', formaterDate(d.dateExpedition))}
+      ${rang('Transporteur', echapper(d.transporteur))}
+    </div>` : ''}
+
+    ${d.commentaires ? `
+    <div class="groupe-libelle">Notes</div>
+    <div class="groupe"><div class="rang"><span class="val" style="text-align:left">${echapper(d.commentaires)}</span></div></div>` : ''}
+
+    <div style="margin-top: 20px;">
+      ${btnAvancer}
+      ${d.resultat === 'en_attente' && (d.statut === 'expedie' || d.statut === 'livre' || d.statut === 'cloture') ? `
+        <button class="btn btn-teinte" onclick="marquerResultat('${d.id}', 'converti')">✓ Converti en commande</button>
+        <button class="btn btn-teinte" onclick="marquerResultat('${d.id}', 'refuse')">Sans suite</button>` : ''}
+      <button class="btn btn-teinte" onclick="ouvrirFormulaire('${d.id}')">Modifier</button>
+      <button class="btn btn-rouge-t" onclick="supprimer('${d.id}')">Supprimer</button>
+    </div>`;
+
+  ouvrirSheet('sheetDetail');
+}
+
+function avancerStatut(id) {
+  const d = demandes.find(x => x.id === id);
+  if (!d || !STATUT_SUIVANT[d.statut]) return;
+  d.statut = STATUT_SUIVANT[d.statut];
+  if (d.statut === 'expedie' && !d.dateExpedition) d.dateExpedition = aujourdHuiISO();
+  d.updatedAt = new Date().toISOString();
+  sauvegarder();
+  rendre();
+  ouvrirDetail(id);
+}
+
+function marquerResultat(id, resultat) {
+  const d = demandes.find(x => x.id === id);
+  if (!d) return;
+  d.resultat = resultat;
+  if (resultat !== 'en_attente' && d.statut !== 'cloture') d.statut = 'cloture';
+  d.updatedAt = new Date().toISOString();
+  sauvegarder();
+  rendre();
+  ouvrirDetail(id);
+}
+
+function supprimer(id) {
+  const d = demandes.find(x => x.id === id);
+  if (!d) return;
+  if (!confirm('Supprimer la demande de « ' + d.client + ' » ?')) return;
+  demandes = demandes.filter(x => x.id !== id);
+  sauvegarder();
+  fermerSheets();
+  rendre();
+}
+
+/* ---------- Formulaire ---------- */
+
+function ouvrirFormulaire(id) {
+  const form = document.getElementById('formulaire');
+  form.reset();
+  document.getElementById('lignesProduits').innerHTML = '';
+  document.getElementById('editId').value = id || '';
+
+  if (id) {
+    const d = demandes.find(x => x.id === id);
+    if (!d) return;
+    document.getElementById('formTitre').textContent = 'Modifier';
+    document.getElementById('fClient').value = d.client || '';
+    document.getElementById('fContact').value = d.contact || '';
+    document.getElementById('fAdresse').value = d.adresse || '';
+    document.getElementById('fDateDemande').value = d.dateDemande || '';
+    document.getElementById('fCommercial').value = d.commercial || '';
+    document.getElementById('fStatut').value = d.statut || 'demande';
+    document.getElementById('fResultat').value = d.resultat || 'en_attente';
+    document.getElementById('fDateExpedition').value = d.dateExpedition || '';
+    document.getElementById('fTransporteur').value = d.transporteur || '';
+    document.getElementById('fCommentaires').value = d.commentaires || '';
+    (d.produits && d.produits.length ? d.produits : [{}]).forEach(p => ajouterLigneProduit(p));
+  } else {
+    document.getElementById('formTitre').textContent = 'Nouvelle demande';
+    document.getElementById('fDateDemande').value = aujourdHuiISO();
+    ajouterLigneProduit();
+  }
+  ouvrirSheet('sheetForm');
+}
+
+function ajouterLigneProduit(p) {
+  p = p || {};
+  const div = document.createElement('div');
+  div.className = 'prod-ligne';
+  div.innerHTML = `
+    <button type="button" class="prod-retirer" onclick="this.parentElement.remove()" aria-label="Retirer">✕</button>
+    <div class="l1">
+      <input type="text" class="p-ref" placeholder="Référence" value="${echapper(p.reference || '')}">
+      <input type="text" class="p-des" placeholder="Désignation" value="${echapper(p.designation || '')}">
+    </div>
+    <div class="l2">
+      <select class="p-marque">
+        <option value="">Gamme…</option>
+        ${MARQUES.map(m => `<option value="${m}" ${p.marque === m ? 'selected' : ''}>${m}</option>`).join('')}
+      </select>
+      <input type="number" class="p-qte" min="1" inputmode="numeric" placeholder="Qté" value="${echapper(p.quantite || 1)}">
+    </div>`;
+  document.getElementById('lignesProduits').appendChild(div);
+}
+
+function lireProduits() {
+  return [...document.querySelectorAll('#lignesProduits .prod-ligne')]
+    .map(l => ({
+      reference: l.querySelector('.p-ref').value.trim(),
+      designation: l.querySelector('.p-des').value.trim(),
+      marque: l.querySelector('.p-marque').value,
+      quantite: parseInt(l.querySelector('.p-qte').value, 10) || 1
+    }))
+    .filter(p => p.reference || p.designation);
+}
+
+function enregistrer(e) {
+  e.preventDefault();
+  const id = document.getElementById('editId').value;
+  const donnees = {
+    client: document.getElementById('fClient').value.trim(),
+    contact: document.getElementById('fContact').value.trim(),
+    adresse: document.getElementById('fAdresse').value.trim(),
+    dateDemande: document.getElementById('fDateDemande').value,
+    commercial: document.getElementById('fCommercial').value.trim(),
+    statut: document.getElementById('fStatut').value,
+    resultat: document.getElementById('fResultat').value,
+    dateExpedition: document.getElementById('fDateExpedition').value,
+    transporteur: document.getElementById('fTransporteur').value.trim(),
+    commentaires: document.getElementById('fCommentaires').value.trim(),
+    produits: lireProduits(),
+    updatedAt: new Date().toISOString()
+  };
+
+  if (id) {
+    const i = demandes.findIndex(x => x.id === id);
+    if (i !== -1) demandes[i] = { ...demandes[i], ...donnees };
+  } else {
+    demandes.push({ id: genererId(), createdAt: new Date().toISOString(), ...donnees });
+  }
+  sauvegarder();
+  fermerSheets();
+  rendre();
+}
+
+/* ---------- Export / import ---------- */
+
+function telecharger(nom, contenu, type) {
+  const blob = new Blob([contenu], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nom;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function exporterCSV() {
+  const sep = ';';
+  const entetes = ['Date demande', 'Client', 'Contact', 'Adresse livraison', 'Commercial',
+    'Produits', 'Statut', 'Date expédition', 'Transporteur / suivi', 'Résultat', 'À relancer', 'Commentaires'];
+  const lignes = demandes.map(d => {
+    const produits = (d.produits || [])
+      .map(p => `${p.reference} ${p.designation} (${p.marque || '—'}) x${p.quantite}`).join(' | ');
+    return [
+      formaterDate(d.dateDemande), d.client, d.contact, d.adresse, d.commercial,
+      produits, LIBELLES_STATUT[d.statut], formaterDate(d.dateExpedition),
+      d.transporteur, LIBELLES_RESULTAT[d.resultat],
+      estARelancer(d) ? 'OUI' : '', d.commentaires
+    ].map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(sep);
+  });
+  // BOM UTF-8 pour ouverture directe dans Excel avec les accents corrects
+  telecharger('echantillons_wepa_' + aujourdHuiISO() + '.csv',
+    '﻿' + entetes.join(sep) + '\r\n' + lignes.join('\r\n'),
+    'text/csv;charset=utf-8');
+  fermerSheets();
+}
+
+function exporterJSON() {
+  telecharger('sauvegarde_echantillons_wepa_' + aujourdHuiISO() + '.json',
+    JSON.stringify(demandes, null, 2), 'application/json');
+  fermerSheets();
+}
+
+function importerJSON(e) {
+  const fichier = e.target.files[0];
+  if (!fichier) return;
+  const lecteur = new FileReader();
+  lecteur.onload = function () {
+    try {
+      const donnees = JSON.parse(lecteur.result);
+      if (!Array.isArray(donnees)) throw new Error('format');
+      if (!confirm('Restaurer ' + donnees.length + ' demande(s) ? Les données actuelles (' + demandes.length + ') seront remplacées.')) return;
+      demandes = donnees;
+      sauvegarder();
+      fermerSheets();
+      rendre();
+    } catch (err) {
+      alert('Fichier de sauvegarde invalide.');
+    }
+  };
+  lecteur.readAsText(fichier);
+  e.target.value = '';
+}
+
+/* ---------- Démarrage ---------- */
+rendre();
+</script>
+</body>
+</html>
