@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Fer et Fiefs</title>
+<meta name="claude:search" content="Fer et Fiefs est un jeu de stratégie médiéval pour téléphone, en français. Le joueur fait grandir son château, gère nourriture, bois, pierre et argent, recrute lanciers, archers et chevaliers, puis conquiert les cases d'une carte contre des seigneurs dirigés par l'ordinateur. Interface sombre aux couleurs héraldiques avec une carte en grille, des onglets Carte, Château, Armée et Chronique. Jeu de gestion et de conquête, city builder, jeu de guerre en temps réel.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fer et Fiefs">
+<meta name="theme-color" content="#14161f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Un seul monde visuel, sombre : écu de nuit, or héraldique, quatre émaux pour les maisons.
+   Mise en page : colonne plein écran, carte en grille 9 × 10, panneau contextuel sous la carte, onglets en bas. */
+:root{
+  color-scheme:dark;
+  --ink:#14161f; --panel:#1e2230; --panel-2:#272c3d; --line:#3a4057;
+  --text:#ece6d6; --muted:#a8a396; --gold:#e0b34a; --bad:#ee7268; --good:#7ccb8a;
+  --display:"Grenze Gotisch","Alegreya Sans",Georgia,serif;
+  --body:"Alegreya Sans","Avenir Next","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--ink);color:var(--text);font:400 15px/1.35 var(--body);-webkit-text-size-adjust:100%;
+  -webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;
+  -webkit-user-select:none;user-select:none}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;position:relative;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:8px 16px 4px}
+h1{font:600 24px/1 var(--display);color:var(--gold);letter-spacing:.02em;flex:1}
+#clock{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+.ghost{border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-height:34px}
+#res{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 16px 8px}
+.res{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 4px;text-align:center;
+  font-variant-numeric:tabular-nums}
+.res b{display:block;font-size:16px;font-weight:700}
+.res small{display:block;font-size:12px;color:var(--good)}
+.res small.neg{color:var(--bad)} .res.full b{color:var(--gold)}
+main{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 14px}
+main>section{display:none;flex-direction:column;gap:10px}
+main>section.on{display:flex}
+h2{font:600 20px/1.1 var(--display);color:var(--gold);letter-spacing:.02em;text-wrap:balance}
+.note{background:var(--panel);border-left:3px solid var(--gold);border-radius:6px;padding:7px 10px;font-size:14px}
+.note.bad{border-color:var(--bad);color:#ffd6d1}
+#map{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;width:100%;background:#0c0d13;padding:2px;border-radius:10px}
+.tile{position:relative;aspect-ratio:1;border-radius:4px;font-size:clamp(14px,4.6vw,21px);line-height:1;
+  display:grid;place-items:center;background:var(--t);overflow:hidden;padding:0}
+.tile.own{background:linear-gradient(color-mix(in srgb,var(--own) 62%,transparent),color-mix(in srgb,var(--own) 62%,transparent)),var(--t);
+  box-shadow:inset 0 0 0 2px var(--own)}
+.k-plaine{--t:#6f8f4a}.k-foret{--t:#3c6646}.k-colline{--t:#857d6e}.k-village{--t:#a98452}
+.k-lac{--t:#2b5578;background:repeating-linear-gradient(170deg,#2b5578 0 7px,#30608a 7px 9px)}
+.k-chateau{--t:#4b4f63;font-size:clamp(18px,6vw,27px)}
+.tile.atk{outline:2px dashed var(--gold);outline-offset:-2px}
+.tile.sel{outline:3px solid #fff;outline-offset:-3px;z-index:1}
+.tile .d{position:absolute;right:1px;bottom:1px;font:700 10px/1 var(--body);background:#10121acc;color:var(--text);
+  border-radius:3px;padding:2px 3px;font-variant-numeric:tabular-nums}
+.tile .m{position:absolute;left:1px;top:1px;font:700 10px/1 var(--body);background:var(--gold);color:#1a1405;
+  border-radius:3px;padding:2px 3px;font-style:normal}
+.tile .m.bad{background:var(--bad);color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.tile .m.bad{animation:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row>.grow{flex:1;min-width:0}
+.lvl{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:1px 8px;white-space:nowrap}
+.muted{color:var(--muted);font-size:13px}
+.cost{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
+.cost .no{color:var(--bad)}
+.btn{background:var(--gold);color:#1d1604;font-weight:700;border-radius:9px;padding:8px 14px;min-height:38px}
+.btn.alt{background:var(--panel-2);color:var(--text);border:1px solid var(--line);font-weight:500}
+.btn.war{background:#c9473d;color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.bar{height:8px;background:var(--panel-2);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.realm{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.realm .dot{width:12px;height:12px;border-radius:3px;background:var(--own);flex:none}
+.realm .grow{flex:1}.realm.dead{opacity:.45;text-decoration:line-through}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.step{background:var(--panel-2);border-radius:9px;padding:5px;text-align:center;font-variant-numeric:tabular-nums;min-width:0}
+.step small{display:block;color:var(--muted);font-size:12px}
+.step .pm{display:flex;align-items:center;justify-content:space-between;margin-top:3px}
+.step .pm button{width:32px;height:32px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:18px;font-weight:700}
+.pill{border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.pill.good{background:#234a2c;color:var(--good)}.pill.warn{background:#4d3f17;color:var(--gold)}.pill.bad{background:#542520;color:var(--bad)}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.stat div{background:var(--panel-2);border-radius:9px;padding:6px 2px}
+.stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.log{display:flex;flex-direction:column;gap:6px}
+.log p{background:var(--panel);border-left:3px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px}
+.log p.good{border-color:var(--good)}.log p.bad{border-color:var(--bad)}
+.log time{color:var(--muted);font-size:12px;margin-right:6px;font-variant-numeric:tabular-nums}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--panel);
+  padding-bottom:env(safe-area-inset-bottom)}
+nav button{padding:10px 2px 9px;font-weight:500;color:var(--muted);border-top:3px solid transparent;min-height:46px}
+nav button.on{color:var(--gold);border-top-color:var(--gold)}
+#toast{position:absolute;left:16px;right:16px;top:calc(46px + env(safe-area-inset-top));z-index:4;background:#0b0c12f2;
+  border:1px solid var(--gold);border-radius:10px;padding:9px 12px;font-size:14px;text-align:center;pointer-events:none;
+  opacity:0;transition:opacity .25s}
+#toast.on{opacity:1}
+#modal{position:absolute;inset:0;background:#0a0b10d9;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+#modal.on{display:flex}
+#modal .card{width:100%;max-height:100%;overflow-y:auto;gap:12px;padding:16px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.seg button{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px 4px;min-height:38px}
+.seg button.on{background:var(--gold);color:#1d1604;font-weight:700;border-color:var(--gold)}
+ul.help{padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Fer et Fiefs</h1>
+    <span id="clock"></span>
+    <button class="ghost" data-act="menu">Menu</button>
+  </header>
+  <div id="res"></div>
+  <main id="main">
+    <section id="v-carte" class="on">
+      <div id="hint"></div>
+      <div id="map"></div>
+      <div id="panel"></div>
+      <div id="realms" class="card"></div>
+    </section>
+    <section id="v-chateau"><h2>Votre château</h2><div id="site"></div><div id="builds" style="display:flex;flex-direction:column;gap:10px"></div></section>
+    <section id="v-armee"><h2>Votre armée</h2><div id="armysum"></div><div id="queue"></div><div id="train" style="display:flex;flex-direction:column;gap:10px"></div></section>
+    <section id="v-chronique"><h2>Chronique du royaume</h2><div id="log" class="log"></div></section>
+  </main>
+  <nav id="tabs">
+    <button data-act="tab" data-v="carte" class="on">Carte</button>
+    <button data-act="tab" data-v="chateau">Château</button>
+    <button data-act="tab" data-v="armee">Armée</button>
+    <button data-act="tab" data-v="chronique">Chronique</button>
+  </nav>
+  <div id="toast" role="status"></div>
+  <div id="modal"></div>
+</div>
+
+<script>
+'use strict';
+/* ---------- Données du jeu ---------- */
+const W = 9, H = 10, SAVE_KEY = 'feretfiefs.v1';
+const RES = { f:{n:'Nourriture',i:'🌾'}, w:{n:'Bois',i:'🪵'}, s:{n:'Pierre',i:'🪨'}, g:{n:'Argent',i:'🪙'} };
+const TER = {
+  plaine:{n:'Plaine',i:'🌾',r:'f',y:.25}, foret:{n:'Forêt',i:'🌲',r:'w',y:.25},
+  colline:{n:'Colline',i:'⛰️',r:'s',y:.2}, village:{n:'Village',i:'🏘️',r:'g',y:.3},
+  lac:{n:'Lac',i:''}, chateau:{n:'Château',i:'🏰',r:'g',y:.4}
+};
+const HOUSES = [
+  {n:'Votre royaume',c:'#4f86e8'}, {n:'Duc Renaud',c:'#d9534a'},
+  {n:'Dame Ysolde',c:'#3fae6c'}, {n:'Baron Morcar',c:'#a56fe0'}
+];
+const B = {
+  donjon:{n:'Donjon',d:'Les autres bâtiments montent jusqu’à 2 × le niveau du donjon. +20 de défense au château.',c:{w:150,s:150,g:80},t:30},
+  ferme:{n:'Ferme',d:'+30 nourriture par minute et par niveau.',c:{w:40,s:10},t:10},
+  scierie:{n:'Scierie',d:'+24 bois par minute et par niveau.',c:{w:35,s:15},t:10},
+  carriere:{n:'Carrière',d:'+18 pierre par minute et par niveau.',c:{w:50,f:30},t:12},
+  marche:{n:'Marché',d:'+18 argent par minute et par niveau.',c:{w:60,s:40},t:14},
+  caserne:{n:'Caserne',d:'Niveau 1 : lanciers. Niveau 2 : archers. Niveau 3 : chevaliers. Recrutement plus rapide à chaque niveau.',c:{w:80,s:40},t:12},
+  muraille:{n:'Muraille',d:'+25 % de défense au château et +10 % sur vos terres, par niveau.',c:{s:90,w:30},t:16},
+  entrepot:{n:'Entrepôt',d:'+500 de stockage pour chaque ressource.',c:{w:60,s:40},t:12}
+};
+const U = {
+  lancier:{n:'Lancier',p:'Lanciers',i:'🛡️',a:3,d:4,c:{f:25,w:10},t:4,req:1,up:.02},
+  archer:{n:'Archer',p:'Archers',i:'🏹',a:4,d:7,c:{f:30,w:30,g:10},t:6,req:2,up:.03},
+  chevalier:{n:'Chevalier',p:'Chevaliers',i:'🐴',a:11,d:6,c:{f:60,w:20,g:45},t:10,req:3,up:.06}
+};
+const UK = Object.keys(U), BK = Object.keys(B);
+const DIFF = [{n:'Écuyer',mult:.75,grace:300,cd:18},{n:'Chevalier',mult:1,grace:180,cd:12},{n:'Roi',mult:1.25,grace:100,cd:8}];
+
+let S = null;                                    // état de la partie (JSON simple, sauvegardable)
+const ui = { tab:'carte', sel:-1, send:{lancier:0,archer:0,chevalier:0}, speed:1, paused:false,
+             modal:null, nb:3, nd:1, confirm:false };
+
+/* ---------- Outils ---------- */
+const $ = id => document.getElementById(id);
+const memo = new WeakMap();
+function put(el, html){ if (memo.get(el) !== html){ memo.set(el, html); el.innerHTML = html; } }
+const fmt = n => Math.floor(n).toLocaleString('fr-FR');
+const clockStr = t => { t = Math.floor(t); return String(Math.floor(t/60)).padStart(2,'0') + ':' + String(t%60).padStart(2,'0'); };
+function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a>>>15, 1|a);
+  t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14) >>> 0) / 4294967296; }; }
+const xy = i => [i % W, Math.floor(i / W)];
+function neigh(i){ const [x,y] = xy(i), o = [];
+  if (x > 0) o.push(i-1); if (x < W-1) o.push(i+1); if (y > 0) o.push(i-W); if (y < H-1) o.push(i+W); return o; }
+const dist = (a,b) => { const [ax,ay] = xy(a), [bx,by] = xy(b); return Math.abs(ax-bx) + Math.abs(ay-by); };
+
+/* ---------- Création d'une partie ---------- */
+function genMap(seed, castles){
+  const r = mulberry(seed), tiles = [];
+  for (let i = 0; i < W*H; i++){
+    const v = r();
+    const k = v < .34 ? 'plaine' : v < .62 ? 'foret' : v < .82 ? 'colline' : v < .90 ? 'village' : 'lac';
+    const d = Math.min(...castles.map(c => dist(c, i)));
+    let g = 5 + 6*d + Math.floor(r()*4);
+    if (k === 'village') g = Math.round(g*1.4);
+    tiles.push({k, o:-1, g});
+  }
+  castles.forEach(c => neigh(c).forEach((n, j) => { tiles[n].k = ['plaine','foret','colline','plaine'][j]; tiles[n].g = 11 + Math.floor(r()*4); }));
+  castles.forEach(c => { tiles[c].k = 'chateau'; tiles[c].g = 0; });
+  return tiles;
+}
+function connected(tiles, castles){
+  const seen = new Set([castles[0]]), q = [castles[0]];
+  while (q.length) for (const n of neigh(q.pop())) if (!seen.has(n) && tiles[n].k !== 'lac'){ seen.add(n); q.push(n); }
+  return castles.every(c => seen.has(c));
+}
+function newGame(bots, diff){
+  const castles = [[1,8],[7,1],[7,8],[1,1]].slice(0, bots+1).map(([x,y]) => y*W + x);
+  let seed = Date.now() % 1e9 | 0, tiles;
+  do { tiles = genMap(seed++, castles); } while (!connected(tiles, castles));
+  S = { v:1, t:0, bots, diff, tiles, F:[], marches:[], log:[], over:null, won:0, lost:0 };
+  castles.forEach((c, i) => {
+    tiles[c].o = i;
+    S.F.push({ id:i, bot:i>0, alive:true, castle:c, res:{f:200,w:200,s:100,g:80},
+      b:{donjon:1,ferme:1,scierie:1,carriere:0,marche:0,caserne:0,muraille:0,entrepot:0},
+      army:{lancier:5,archer:0,chevalier:0}, q:[], build:null, ai:2+i*1.3, nextAtk:35+i*7, starve:0 });
+  });
+  ui.sel = -1; ui.modal = null; ui.confirm = false;
+  say('Votre règne commence. Cinq lanciers gardent le château.', '');
+}
+
+/* ---------- Économie ---------- */
+function counts(fid){ const c = {plaine:0,foret:0,colline:0,village:0,chateau:0,all:0};
+  for (const t of S.tiles) if (t.o === fid){ c[t.k]++; c.all++; } return c; }
+function units(f){ const u = {...f.army};
+  for (const m of S.marches) if (m.f === f.id) for (const k of UK) u[k] += m.u[k];
+  return u; }
+function upkeep(f){ const u = units(f); return UK.reduce((s,k) => s + u[k]*U[k].up, 0); }
+function rates(f){
+  const c = counts(f.id), m = f.bot ? DIFF[S.diff].mult : 1, cap = 500 + 500*f.b.entrepot;
+  const p = { f:(.6 + .5*f.b.ferme + .25*c.plaine)*m, w:(.4 + .4*f.b.scierie + .25*c.foret)*m,
+              s:(.2 + .3*f.b.carriere + .2*c.colline)*m, g:(.2 + .3*f.b.marche + .3*c.village + .4*(c.chateau-1))*m };
+  const up = upkeep(f); p.f -= up;
+  return { p, up, cap };
+}
+const maxLevel = (f,k) => k === 'donjon' ? 5 : f.b.donjon*2;
+function buildCost(k, lvl){ const c = {}; for (const r in B[k].c) c[r] = Math.round(B[k].c[r]*Math.pow(1.55,lvl)/5)*5; return c; }
+const buildTime = (k, lvl) => B[k].t*Math.pow(1.35, lvl);
+const afford = (f,c,n=1) => Object.keys(c).every(r => f.res[r] >= c[r]*n);
+function pay(f,c,n=1){ for (const r in c) f.res[r] -= c[r]*n; }
+function startBuild(f,k){
+  if (f.build || f.b[k] >= maxLevel(f,k)) return false;
+  const c = buildCost(k, f.b[k]); if (!afford(f,c)) return false;
+  pay(f,c); const t = buildTime(k, f.b[k]); f.build = {k, left:t, total:t}; return true;
+}
+function train(f,u,n){
+  if (f.b.caserne < U[u].req) return 0;
+  while (n > 0 && !afford(f, U[u].c, n)) n--;
+  if (n <= 0) return 0;
+  pay(f, U[u].c, n);
+  const last = f.q[f.q.length-1];
+  if (last && last.u === u) last.n += n; else f.q.push({u, n, left:trainTime(f,u)});
+  return n;
+}
+const trainTime = (f,u) => U[u].t / (1 + .15*Math.max(0, f.b.caserne-1));
+
+/* ---------- Guerre ---------- */
+const atkPower = u => UK.reduce((s,k) => s + u[k]*U[k].a, 0);
+const defPower = u => UK.reduce((s,k) => s + u[k]*U[k].d, 0);
+const total = u => UK.reduce((s,k) => s + u[k], 0);
+function tileDefense(i){
+  const t = S.tiles[i]; if (t.o < 0) return t.g;
+  const f = S.F[t.o], dp = defPower(f.army);
+  if (i === f.castle) return Math.round((dp + 20*f.b.donjon)*(1 + .25*f.b.muraille) + 10);
+  return Math.round(6 + dp*.35*(1 + .1*f.b.muraille));
+}
+function attackable(fid, i){ const t = S.tiles[i];
+  return t.k !== 'lac' && t.o !== fid && neigh(i).some(n => S.tiles[n].o === fid); }
+function kill(u, frac){ let lost = 0;
+  for (const k of UK){ const x = u[k]*frac, n = Math.min(u[k], Math.floor(x) + (Math.random() < x%1 ? 1 : 0)); u[k] -= n; lost += n; }
+  return lost; }
+function march(f, to, u){
+  for (const k of UK) f.army[k] -= u[k];
+  const t = 3 + 1.2*dist(f.castle, to);
+  S.marches.push({f:f.id, to, u:{...u}, left:t});
+}
+function tileName(i){ const t = S.tiles[i]; return t.k === 'chateau' ? 'le château' : 'la case ' + TER[t.k].n.toLowerCase(); }
+function resolve(m){
+  const att = S.F[m.f], t = S.tiles[m.to];
+  if (!att.alive) return;
+  const back = () => { for (const k of UK) att.army[k] += m.u[k]; };
+  if (t.o === m.f){ back(); return; }
+  const def = t.o >= 0 ? S.F[t.o] : null, isCastle = !!def && def.castle === m.to;
+  const D = tileDefense(m.to), A = atkPower(m.u)*(.9 + Math.random()*.2);
+  const me = m.f === 0, vsMe = !!def && def.id === 0, an = HOUSES[m.f].n, dn = def ? HOUSES[def.id].n : '';
+  if (A > D){
+    const lost = kill(m.u, Math.min(.9, .65*Math.pow(D/A, 1.3)));
+    if (def && !isCastle) kill(def.army, .12);
+    if (isCastle) eliminate(def, att); else { t.o = m.f; t.g = 0; att.res.g += 10; }
+    if (me){ S.won++; say(isCastle ? `Le château de ${dn} est tombé ! Ses terres sont à vous.` : `Victoire : vous prenez ${tileName(m.to)}${def ? ' à ' + dn : ''} (${lost} perte${lost>1?'s':''}).`, 'good'); }
+    else if (vsMe && !isCastle) say(`${an} vous arrache ${tileName(m.to)}.`, 'bad');
+    else if (isCastle && !vsMe) say(`${an} a pris le château de ${dn}.`, '');
+  } else {
+    const r = A/D, lost = kill(m.u, Math.min(1, 1 - .45*r));
+    if (def) kill(def.army, .25*r*(isCastle ? 1 : .4)); else t.g = Math.max(4, Math.round(t.g*(1 - .5*r)));
+    if (me){ S.lost++; say(`Défaite devant ${tileName(m.to)} : ${lost} soldat${lost>1?'s':''} perdu${lost>1?'s':''}.`, 'bad'); }
+    else if (vsMe) say(`Vos hommes repoussent l’assaut de ${an}${isCastle ? ' sur le château' : ''}.`, 'good');
+  }
+  back();
+}
+function eliminate(def, att){
+  def.alive = false; def.q = []; def.build = null;
+  for (const t of S.tiles) if (t.o === def.id) t.o = att.id;
+  const cap = 500 + 500*att.b.entrepot;
+  for (const r in RES) att.res[r] = Math.min(cap, att.res[r] + def.res[r]*.5);
+  for (const k of UK) def.army[k] = 0;
+  S.marches = S.marches.filter(m => m.f !== def.id);
+  if (def.id === 0){ S.over = 'lose'; say(`${HOUSES[att.id].n} a pris votre château. Votre règne s’achève.`, 'bad'); }
+  else if (S.F.every(f => !f.bot || !f.alive)){ S.over = 'win'; say('Tous vos rivaux sont vaincus. Le royaume est unifié !', 'good'); }
+}
+
+/* ---------- Seigneurs dirigés par l'ordinateur ---------- */
+function botThink(f){
+  const cap = 500 + 500*f.b.entrepot;
+  let reserve = null;
+  if (!f.build){
+    let want;
+    if (f.b.caserne < 1) want = 'caserne';
+    else {
+      const wts = {ferme:1.6,scierie:1.3,carriere:1,marche:.9,caserne:.7,muraille:.5,entrepot:.45};
+      const c = Object.keys(wts).filter(k => f.b[k] < maxLevel(f,k)).map(k => [f.b[k]/wts[k], k]);
+      if (f.b.donjon < 5) c.push([f.b.donjon*2.2, 'donjon']);
+      c.sort((a,b) => a[0]-b[0]); want = c.length ? c[0][1] : null;
+    }
+    if (want){
+      const cost = buildCost(want, f.b[want]);
+      if (Object.values(cost).some(v => v > cap) && f.b.entrepot < maxLevel(f,'entrepot')) want = 'entrepot';
+      if (!startBuild(f, want)) reserve = buildCost(want, f.b[want]);
+    }
+  }
+  const r = rates(f), queued = f.q.reduce((s,q) => s + q.n, 0);
+  const rich = !reserve || total(f.army) < 6 || Object.keys(RES).every(k => f.res[k] >= (reserve[k] || 0) + 60);
+  if (f.b.caserne >= 1 && queued < 4 && rich && r.up < (r.p.f + r.up)*.7){
+    const pick = f.b.caserne >= 3 && Math.random() < .45 ? 'chevalier' : f.b.caserne >= 2 && Math.random() < .5 ? 'archer' : 'lancier';
+    if (!train(f, pick, 2)) train(f, 'lancier', 2);
+  }
+  if (S.t >= f.nextAtk){
+    const A = atkPower(f.army); let best = null;
+    if (A >= 9) for (let i = 0; i < S.tiles.length; i++){
+      if (!attackable(f.id, i)) continue;
+      const t = S.tiles[i]; if (t.o === 0 && S.t < DIFF[S.diff].grace) continue;
+      const D = tileDefense(i), need = D*1.3; if (A*.85 < need) continue;
+      const castle = t.o >= 0 && S.F[t.o].castle === i;
+      const val = (castle ? 100 : t.o < 0 ? 10 : 13) + (t.k === 'village' ? 4 : 0) - D*.1 + Math.random()*3;
+      if (!best || val > best.val) best = {i, val, need};
+    }
+    if (best){
+      const frac = Math.min(.85, best.need*1.2/A), u = {};
+      for (const k of UK) u[k] = Math.min(f.army[k], Math.ceil(f.army[k]*frac));
+      if (total(u)) march(f, best.i, u);
+    }
+    f.nextAtk = S.t + DIFF[S.diff].cd + Math.random()*6;
+  }
+}
+
+/* ---------- Boucle de jeu ---------- */
+function step(dt){
+  if (!S || S.over) return;
+  S.t += dt;
+  for (const f of S.F){
+    if (!f.alive) continue;
+    const {p, cap} = rates(f);
+    for (const r in RES) f.res[r] = Math.max(0, Math.min(cap, f.res[r] + p[r]*dt));
+    if (f.res.f <= 0 && p.f < 0){
+      f.starve += dt;
+      if (f.starve >= 5){ f.starve = 0; const k = UK.filter(k => f.army[k] > 0).pop();
+        if (k){ f.army[k]--; if (!f.bot) say(`Famine : un ${U[k].n.toLowerCase()} déserte. Produisez plus de nourriture.`, 'bad'); } }
+    } else f.starve = 0;
+    if (f.build){ f.build.left -= dt;
+      if (f.build.left <= 0){ const k = f.build.k; f.b[k]++; f.build = null;
+        if (!f.bot) say(`${B[k].n} terminé${k==='donjon'||k==='marche'||k==='entrepot'?'':'e'} : niveau ${f.b[k]}.`, 'good'); } }
+    if (f.q.length){ const q = f.q[0]; q.left -= dt;
+      if (q.left <= 0){ f.army[q.u]++; q.n--; if (q.n <= 0) f.q.shift(); else q.left += trainTime(f, q.u); } }
+    if (f.bot){ f.ai -= dt; if (f.ai <= 0){ f.ai = 4; botThink(f); } }
+  }
+  for (const m of S.marches) m.left -= dt;
+  const due = S.marches.filter(m => m.left <= 0);
+  if (due.length){ S.marches = S.marches.filter(m => m.left > 0); for (const m of due){ if (S.over) break; resolve(m); } }
+}
+
+/* ---------- Messages ---------- */
+let toastTimer = 0;
+function say(m, c){ S.log.unshift({t:S.t, m, c}); if (S.log.length > 60) S.log.pop(); toast(m); }
+function toast(m){ const el = $('toast'); el.textContent = m; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 3500); }
+
+/* ---------- Affichage ---------- */
+const costHtml = (f,c,n=1) => '<span class="cost">' + Object.keys(c).map(r =>
+  `<span class="${f.res[r] < c[r]*n ? 'no' : ''}">${RES[r].i} ${fmt(c[r]*n)}</span>`).join('') + '</span>';
+const perMin = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v)*60 + .5) + '/min';
+
+function render(){
+  const me = S.F[0], r = rates(me);
+  $('clock').textContent = (ui.paused ? 'En pause · ' : ui.speed > 1 ? '×' + ui.speed + ' · ' : '') + clockStr(S.t);
+  put($('res'), Object.keys(RES).map(k =>
+    `<div class="res${me.res[k] >= r.cap ? ' full' : ''}" title="${RES[k].n}"><b>${RES[k].i} ${fmt(me.res[k])}</b><small class="${r.p[k] < 0 ? 'neg' : ''}">${perMin(r.p[k])}</small></div>`).join(''));
+  if (ui.tab === 'carte') renderMap(me);
+  else if (ui.tab === 'chateau') renderCastle(me);
+  else if (ui.tab === 'armee') renderArmy(me, r);
+  else put($('log'), S.log.map(l => `<p class="${l.c}"><time>${clockStr(l.t)}</time>${l.m}</p>`).join(''));
+  renderModal();
+}
+
+let tileEls = null;
+function renderMap(me){
+  const map = $('map');
+  if (!tileEls){ map.innerHTML = ''; tileEls = S.tiles.map((_, i) => { const b = document.createElement('button');
+    b.dataset.act = 'tile'; b.dataset.i = i; map.appendChild(b); return b; }); }
+  const incoming = S.marches.filter(m => m.f !== 0 && S.tiles[m.to].o === 0);
+  S.tiles.forEach((t, i) => {
+    const el = tileEls[i], can = attackable(0, i);
+    const cls = `tile k-${t.k}${t.o >= 0 ? ' own' : ''}${can ? ' atk' : ''}${ui.sel === i ? ' sel' : ''}`;
+    if (el.className !== cls) el.className = cls;
+    const own = t.o >= 0 ? HOUSES[t.o].c : '';
+    if (el.dataset.own !== own){ el.dataset.own = own; el.style.setProperty('--own', own || 'transparent'); }
+    let h = `<span>${TER[t.k].i}</span>`;
+    if (can) h += `<b class="d">${tileDefense(i)}</b>`;
+    const mine = S.marches.find(m => m.f === 0 && m.to === i);
+    if (mine) h += `<i class="m">${Math.ceil(mine.left)} s</i>`;
+    else if (incoming.some(m => m.to === i)) h += '<i class="m bad">!</i>';
+    put(el, h);
+    const lab = `${TER[t.k].n}${t.o >= 0 ? ', ' + HOUSES[t.o].n : t.k !== 'lac' ? ', neutre' : ''}`;
+    if (el.getAttribute('aria-label') !== lab) el.setAttribute('aria-label', lab);
+  });
+  let hint, bad = false;
+  if (incoming.length){ bad = true; const m = incoming.reduce((a,b) => a.left < b.left ? a : b);
+    hint = `${HOUSES[m.f].n} marche sur ${m.to === me.castle ? 'votre château' : 'vos terres'} : assaut dans ${Math.ceil(m.left)} s.`; }
+  else if (counts(0).all === 1 && !S.marches.some(m => m.f === 0)) hint = 'Touchez une case entourée de pointillés pour y envoyer vos lanciers. Le chiffre indique sa défense.';
+  else if (me.b.caserne < 1) hint = 'Construisez une Caserne dans l’onglet Château pour recruter de nouveaux soldats.';
+  else if (S.t < DIFF[S.diff].grace) hint = `Trêve : vos rivaux ne vous attaqueront pas avant ${clockStr(DIFF[S.diff].grace)}.`;
+  else hint = 'Prenez les châteaux rivaux pour unifier le royaume. Gardez des soldats chez vous : ils défendent vos terres.';
+  put($('hint'), `<div class="note${bad ? ' bad' : ''}">${hint}</div>`);
+  renderPanel(me);
+  put($('realms'), S.F.map(f => { const c = counts(f.id).all;
+    return `<div class="realm${f.alive ? '' : ' dead'}" style="--own:${HOUSES[f.id].c}"><span class="dot"></span><span class="grow">${HOUSES[f.id].n}</span><span>${f.alive ? c + ' case' + (c>1?'s':'') : 'vaincu'}</span><span title="Force d’attaque">⚔ ${f.alive ? atkPower(units(f)) : 0}</span></div>`; }).join(''));
+}
+
+function renderPanel(me){
+  const i = ui.sel; if (i < 0){ put($('panel'), ''); return; }
+  const t = S.tiles[i], ter = TER[t.k], owner = t.o >= 0 ? S.F[t.o] : null;
+  const isCastle = owner && owner.castle === i;
+  let h = `<div class="card"><div class="row"><h2 class="grow">${isCastle ? 'Château' : t.k === 'chateau' ? 'Forteresse conquise' : ter.n}</h2>` +
+    `<span class="lvl">${t.k === 'lac' ? 'Infranchissable' : owner ? HOUSES[owner.id].n : 'Terre neutre'}</span>` +
+    `<button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>`;
+  if (t.k === 'lac') h += '<p class="muted">Les armées contournent les lacs.</p>';
+  else {
+    const y = ter.r && !isCastle ? `Rapporte ${perMin(ter.y)} ${RES[ter.r].i}` : 'Siège du pouvoir : sa chute élimine son seigneur';
+    h += `<p class="muted">${y} · Défense ${tileDefense(i)}</p>`;
+    if (t.o === 0){ if (isCastle) h += '<button class="btn alt" data-act="tab" data-v="chateau">Gérer le château</button>'; }
+    else if (!attackable(0, i)) h += '<p class="muted">Hors de portée : conquérez d’abord une case voisine.</p>';
+    else {
+      const send = ui.send; for (const k of UK) send[k] = Math.min(send[k], me.army[k]);
+      const A = atkPower(send), D = tileDefense(i), ratio = D ? A/D : 9;
+      const v = !A ? ['warn','Choisissez vos troupes'] : ratio >= 1.12 ? ['good','Victoire probable'] : ratio >= .9 ? ['warn','Issue incertaine'] : ['bad','Défaite probable'];
+      h += '<div class="steps">' + UK.map(k => `<div class="step"><small>${U[k].p}</small><div class="pm">` +
+        `<button data-act="send" data-u="${k}" data-n="-1" aria-label="Moins de ${U[k].p}">−</button><b>${send[k]}<span class="muted"> / ${me.army[k]}</span></b>` +
+        `<button data-act="send" data-u="${k}" data-n="1" aria-label="Plus de ${U[k].p}">+</button></div></div>`).join('') + '</div>';
+      h += `<div class="row"><span class="grow">Attaque <b>${A}</b> contre défense <b>${D}</b></span><span class="pill ${v[0]}">${v[1]}</span></div>`;
+      h += `<div class="row"><button class="btn alt" data-act="sendall" data-f="1">Tout</button><button class="btn alt" data-act="sendall" data-f="0.5">Moitié</button>` +
+        `<button class="btn war grow" data-act="attack"${A ? '' : ' disabled'}>Attaquer (${Math.round(3 + 1.2*dist(me.castle, i))} s de marche)</button></div>`;
+    }
+  }
+  put($('panel'), h + '</div>');
+}
+
+function renderCastle(me){
+  const b = me.build;
+  put($('site'), b ? `<div class="card"><div class="row"><span class="grow">Chantier : <b>${B[b.k].n}</b> niveau ${me.b[b.k]+1}</span><span class="muted">${Math.ceil(b.left)} s</span></div><div class="bar"><i style="width:${(100*(1 - b.left/b.total)).toFixed(0)}%"></i></div></div>`
+    : '<div class="note">Aucun chantier en cours. Un seul bâtiment peut être amélioré à la fois.</div>');
+  put($('builds'), BK.map(k => {
+    const lvl = me.b[k], max = maxLevel(me,k), cost = buildCost(k,lvl), cap = 500 + 500*me.b.entrepot;
+    let foot;
+    if (lvl >= max) foot = `<p class="muted">${k === 'donjon' ? 'Niveau maximal atteint.' : 'Améliorez le donjon pour aller plus loin.'}</p>`;
+    else { const tooBig = Object.values(cost).some(v => v > cap);
+      foot = `<div class="row"><span class="grow">${costHtml(me,cost)}<span class="muted">${tooBig ? 'Entrepôt trop petit' : Math.round(buildTime(k,lvl)) + ' s de travaux'}</span></span>` +
+        `<button class="btn" data-act="build" data-k="${k}"${b || !afford(me,cost) ? ' disabled' : ''}>${lvl ? 'Améliorer' : 'Construire'}</button></div>`; }
+    return `<div class="card"><div class="row"><b class="grow">${B[k].n}</b><span class="lvl">Niveau ${lvl} / ${max}</span></div><p class="muted">${B[k].d}</p>${foot}</div>`;
+  }).join(''));
+}
+
+function renderArmy(me, r){
+  const out = {lancier:0,archer:0,chevalier:0};
+  for (const m of S.marches) if (m.f === 0) for (const k of UK) out[k] += m.u[k];
+  put($('armysum'), `<div class="card"><div class="stat">${UK.map(k => `<div><b>${U[k].i} ${me.army[k]}</b><span class="muted">${U[k].p}${out[k] ? ' · ' + out[k] + ' en marche' : ''}</span></div>`).join('')}</div>` +
+    `<p class="muted">Au château : attaque ${atkPower(me.army)}, défense ${defPower(me.army)}. Vos soldats consomment ${fmt(r.up*60 + .5)} 🌾 par minute.</p></div>`);
+  const q = me.q[0];
+  put($('queue'), q ? `<div class="card"><div class="row"><span class="grow">Recrutement : ${me.q.map(x => x.n + ' ' + (x.n > 1 ? U[x.u].p : U[x.u].n).toLowerCase()).join(', ')}</span><span class="muted">${Math.ceil(q.left)} s</span></div><div class="bar"><i style="width:${(100*(1 - q.left/trainTime(me,q.u))).toFixed(0)}%"></i></div></div>` : '');
+  put($('train'), UK.map(k => { const u = U[k], ok = me.b.caserne >= u.req;
+    return `<div class="card"><div class="row"><b class="grow">${u.i} ${u.n}</b><span class="lvl">Attaque ${u.a} · Défense ${u.d}</span></div>` +
+      (ok ? `<div class="row"><span class="grow">${costHtml(me,u.c)}</span><button class="btn alt" data-act="train" data-u="${k}" data-n="1"${afford(me,u.c) ? '' : ' disabled'}>+1</button>` +
+            `<button class="btn" data-act="train" data-u="${k}" data-n="5"${afford(me,u.c) ? '' : ' disabled'}>+5</button></div>`
+          : `<p class="muted">Demande une Caserne de niveau ${u.req}.</p>`) + '</div>'; }).join(''));
+}
+
+function renderModal(){
+  const el = $('modal'); let h = '';
+  if (S.over){
+    const win = S.over === 'win';
+    h = `<div class="card"><h2>${win ? 'Le royaume est à vous' : 'Votre château est tombé'}</h2>` +
+      `<p>${win ? 'Tous les seigneurs rivaux ont plié le genou.' : 'Un rival règne désormais sur vos terres.'}</p>` +
+      `<div class="stat"><div><b>${clockStr(S.t)}</b><span class="muted">Durée</span></div><div><b>${S.won}</b><span class="muted">Victoires</span></div><div><b>${counts(0).all}</b><span class="muted">Cases</span></div></div>` +
+      newGameForm(true) + '</div>';
+  } else if (ui.modal === 'menu'){
+    h = `<div class="card"><div class="row"><h2 class="grow">Menu</h2><button class="ghost" data-act="closemodal">Reprendre</button></div>` +
+      `<div><p class="muted">Vitesse du jeu</p><div class="seg">${[1,2,3].map(s => `<button data-act="speed" data-s="${s}" class="${!ui.paused && ui.speed === s ? 'on' : ''}">×${s}</button>`).join('')}<button data-act="pause" class="${ui.paused ? 'on' : ''}">Pause</button></div></div>` +
+      `<div><p class="muted">Comment jouer</p><ul class="help"><li>Améliorez vos bâtiments dans Château pour produire nourriture, bois, pierre et argent.</li><li>Recrutez dans Armée. Chaque soldat consomme de la nourriture.</li><li>Sur la Carte, touchez une case voisine de vos terres pour l’attaquer. Chaque case conquise augmente votre production.</li><li>Les soldats restés au château défendent tout votre territoire.</li><li>Prenez le château d’un rival pour l’éliminer et hériter de ses terres.</li></ul></div>` +
+      newGameForm(false) + '</div>';
+  }
+  put(el, h); el.classList.toggle('on', !!h);
+}
+function newGameForm(direct){
+  return `<div><p class="muted">Nouvelle partie : rivaux</p><div class="seg">${[1,2,3].map(n => `<button data-act="nb" data-n="${n}" class="${ui.nb === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>` +
+    `<div><p class="muted">Difficulté</p><div class="seg">${DIFF.map((d,i) => `<button data-act="nd" data-n="${i}" class="${ui.nd === i ? 'on' : ''}">${d.n}</button>`).join('')}</div></div>` +
+    `<button class="btn" data-act="new" data-direct="${direct ? 1 : 0}">${direct ? 'Rejouer' : ui.confirm ? 'Confirmer : la partie en cours sera perdue' : 'Commencer une nouvelle partie'}</button>`;
+}
+
+/* ---------- Actions du joueur ---------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || !S) return;
+  const d = el.dataset, me = S.F[0];
+  switch (d.act){
+    case 'tab': ui.tab = d.v;
+      document.querySelectorAll('main>section').forEach(s => s.classList.toggle('on', s.id === 'v-' + d.v));
+      document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === d.v));
+      $('main').scrollTop = 0; break;
+    case 'tile': { const i = +d.i; ui.sel = ui.sel === i ? -1 : i; ui.send = {...me.army};
+      render(); if (ui.sel >= 0) $('panel').scrollIntoView({block:'nearest', behavior:'smooth'}); return; }
+    case 'close': ui.sel = -1; break;
+    case 'send': ui.send[d.u] = Math.max(0, Math.min(me.army[d.u], ui.send[d.u] + (+d.n))); break;
+    case 'sendall': for (const k of UK) ui.send[k] = Math.ceil(me.army[k]*(+d.f)); break;
+    case 'attack': if (ui.sel >= 0 && attackable(0, ui.sel) && total(ui.send) > 0 && !S.over){
+        march(me, ui.sel, ui.send); toast('Vos troupes se mettent en marche.'); ui.sel = -1; } break;
+    case 'build': if (!startBuild(me, d.k)) toast('Ressources insuffisantes ou chantier déjà en cours.'); break;
+    case 'train': { const n = train(me, d.u, +d.n); toast(n ? `${n} ${(n > 1 ? U[d.u].p : U[d.u].n).toLowerCase()} en recrutement.` : 'Ressources insuffisantes.'); break; }
+    case 'menu': ui.modal = 'menu'; ui.confirm = false; break;
+    case 'closemodal': ui.modal = null; break;
+    case 'speed': ui.speed = +d.s; ui.paused = false; break;
+    case 'pause': ui.paused = !ui.paused; break;
+    case 'nb': ui.nb = +d.n; ui.confirm = false; break;
+    case 'nd': ui.nd = +d.n; ui.confirm = false; break;
+    case 'new': if (d.direct === '1' || ui.confirm){ newGame(ui.nb, ui.nd); tileEls = null; save(); } else ui.confirm = true; break;
+  }
+  render();
+});
+
+/* ---------- Sauvegarde et démarrage ---------- */
+function save(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function load(){ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1 && s.tiles && s.tiles.length === W*H) return s; } catch (e) {} return null; }
+function start(kept){
+  S = (kept && kept.v === 1 && kept.tiles ? kept : null) || load();
+  if (S){ ui.nb = S.bots; ui.nd = S.diff; } else newGame(ui.nb, ui.nd);
+  render();
+  let last = performance.now(), sinceSave = 0;
+  setInterval(() => {
+    const now = performance.now(), real = Math.min(1, (now - last)/1000); last = now;
+    if (document.hidden || ui.paused || ui.modal === 'menu' || S.over) return;
+    step(real*ui.speed); render();
+    if ((sinceSave += real) > 5){ sinceSave = 0; save(); }
+  }, 250);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  window.addEventListener('pagehide', save);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => S);
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+window.__fief = { get S(){ return S; }, step, render };
+</script>
+</body>
+</html>
